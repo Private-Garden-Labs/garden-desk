@@ -1,7 +1,7 @@
 export const INFERENCE_PROFILE = {
-  modelId: "ternary-bonsai-2-27b-pq2_0",
-  name: "Ternary Bonsai 2 27B",
-  projectorId: "ternary-bonsai-2-27b-mmproj-q8_0",
+  modelId: "ternary-bonsai-2.5-27b-pq2_0",
+  name: "Ternary Bonsai 2.5 27B",
+  projectorId: "ternary-bonsai-2.5-27b-mmproj-q8_0",
   encoderId: "qwen3-embedding-0.6b-q8_0",
   /** The encoder runs on the CPU beside the generation model and embeds only short search queries. */
   encoderContextTokens: 1024,
@@ -32,8 +32,8 @@ export const INFERENCE_PROFILE = {
   minimumMacMemoryBytes: 16 * 1024 ** 3,
   fullBudgetMacMemoryBytes: 24 * 1024 ** 3,
   /** Model, fixed buffers, margin, and the smallest supported context. */
-  minimumGpuMemoryBytes: 10_444_171_616,
-  runtimeBuild: "llama.cpp@prism-b10777-e3de715",
+  minimumGpuMemoryBytes: 10_491_357_536,
+  runtimeBuild: "llama.cpp@prism-b12232-f702476",
 } as const;
 
 /** Returns undefined when the budget cannot hold the model and the minimum context. */

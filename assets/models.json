@@ -3,38 +3,38 @@
   "reviewOwner": "repository_owner",
   "models": [
     {
-      "family": "ternary-bonsai-2",
+      "family": "ternary-bonsai-2.5",
       "license": "Apache-2.0",
       "redistribution": {
         "status": "candidate_to_ship",
         "reviewOwner": "repository_owner"
       },
-      "id": "ternary-bonsai-2-27b-pq2_0",
+      "id": "ternary-bonsai-2.5-27b-pq2_0",
       "role": "generation",
       "source": {
         "host": "huggingface.co",
-        "repository": "prism-ml/Ternary-Bonsai-2-27B-gguf",
-        "revision": "6ed5e12bf84b7a63069882c91dd9e9218647d17b",
-        "file": "Ternary-Bonsai-2-27B-PQ2_0.gguf"
+        "repository": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+        "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
+        "file": "Ternary-Bonsai-2.5-27B-PQ2_0.gguf"
       },
-      "byteLength": 7206168928,
-      "sha256": "3907dc1658db1f78a9826bf8d5bcb8dc65db0d466388937af57f2294fae62ec1"
+      "byteLength": 7253354848,
+      "sha256": "103a11c94324029d8bae3f8152f30bba414730064cfb77438f8589db72e1aa85"
     },
     {
-      "family": "ternary-bonsai-2",
+      "family": "ternary-bonsai-2.5",
       "license": "Apache-2.0",
       "redistribution": {
         "status": "candidate_to_ship",
         "reviewOwner": "repository_owner"
       },
-      "id": "ternary-bonsai-2-27b-mmproj-q8_0",
+      "id": "ternary-bonsai-2.5-27b-mmproj-q8_0",
       "role": "multimodal_projector",
-      "companionFor": "ternary-bonsai-2-27b-pq2_0",
+      "companionFor": "ternary-bonsai-2.5-27b-pq2_0",
       "source": {
         "host": "huggingface.co",
-        "repository": "prism-ml/Ternary-Bonsai-2-27B-gguf",
-        "revision": "6ed5e12bf84b7a63069882c91dd9e9218647d17b",
-        "file": "Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf"
+        "repository": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+        "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
+        "file": "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"
       },
       "byteLength": 629246976,
       "sha256": "6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903"
