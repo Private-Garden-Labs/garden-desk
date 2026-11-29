@@ -30,7 +30,7 @@ export interface ExternalPackageFile {
   path: string;
 }
 
-async function hashFile(path: string): Promise<string> {
+export async function hashFile(path: string): Promise<string> {
   const digest = createHash("sha256");
   await new Promise<void>((accept, reject) => {
     const input = createReadStream(path);
@@ -55,34 +55,34 @@ const hostPackages = [
   { name: "Node.js", version: "24.22.0", license: "MIT" },
   {
     name: "llama.cpp (PrismML fork)",
-    version: "prism-b10777-e3de715",
+    version: "prism-b12232-f702476",
     license: "MIT",
     notice: "License text: licenses/llama.cpp-LICENSE.txt",
     source: {
       file:
         process.platform === "win32"
-          ? "llama-prism-b10777-e3de715-bin-win-cuda-13.3-x64.zip"
-          : "llama-prism-b10777-e3de715-bin-macos-arm64.tar.gz",
+          ? "llama-prism-b12232-f702476-bin-win-cuda-13.3-x64.zip"
+          : "llama-prism-b12232-f702476-bin-macos-arm64.tar.gz",
       sha256:
         process.platform === "win32"
-          ? "071088ef64f2e62dfb488f4d73cc368df945f9c0e8c7019bc94daf9abd0eb4aa"
-          : "bd22ade1ece9dbcd7140a171044a50d5de37c1eb6d020ab83f61c86dfc0323a8",
+          ? "20601cbf586ca4383b6c0cd9fc8020d24a45b5240da37b445bd01cf4676c5a6c"
+          : "d39332891793dfcaf690ed86a783bd3eda30c5a855c453c179a197236243e19d",
       url:
         process.platform === "win32"
-          ? "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10777-e3de715/llama-prism-b10777-e3de715-bin-win-cuda-13.3-x64.zip"
-          : "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10777-e3de715/llama-prism-b10777-e3de715-bin-macos-arm64.tar.gz",
+          ? "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/llama-prism-b12232-f702476-bin-win-cuda-13.3-x64.zip"
+          : "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/llama-prism-b12232-f702476-bin-macos-arm64.tar.gz",
     },
   },
   {
-    name: "Ternary Bonsai 2 27B GGUF",
+    name: "Ternary Bonsai 2.5 27B GGUF",
     version: "PQ2_0",
     license: "Apache-2.0",
     notice:
-      "Copyright 2026-present Prism ML, Inc. Created using Bonsai by Prism ML. License text: licenses/ternary-bonsai-2-LICENSE.txt. Notice: licenses/ternary-bonsai-2-NOTICE.txt.",
+      "Copyright 2026-present Prism ML, Inc. Created using Bonsai by Prism ML. License text: licenses/ternary-bonsai-2.5-LICENSE.txt. Notice: licenses/ternary-bonsai-2.5-NOTICE.txt.",
   },
   {
     name: "Qwen3.8-27B",
-    version: "base model of Ternary Bonsai 2",
+    version: "base model of Ternary Bonsai 2.5",
     license: "Apache-2.0",
     notice:
       "Copyright 2026 Alibaba Cloud. License text: licenses/qwen3.8-LICENSE.txt. https://huggingface.co/Qwen/Qwen3.8-27B",
@@ -127,19 +127,19 @@ function platformPackages(): NoticePackage[] {
           source: {
             file: "cudart-llama-bin-win-cuda-13.3-x64.zip",
             sha256: "1462a050eb4c684921ba51dcc4cc488a036674c3e73e9945ee705b854808d03e",
-            url: "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10777-e3de715/cudart-llama-bin-win-cuda-13.3-x64.zip",
+            url: "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/cudart-llama-bin-win-cuda-13.3-x64.zip",
           },
         },
         {
           name: "llama.cpp (PrismML fork) HIP",
-          version: "prism-b10777-e3de715",
+          version: "prism-b12232-f702476",
           license: "MIT",
           purpose: "packaged Windows AMD inference runtime",
           notice: "License text: licenses/llama.cpp-LICENSE.txt",
           source: {
-            file: "llama-prism-b10777-e3de715-bin-win-hip-radeon-x64.zip",
-            sha256: "371921702ccc41ff235836ea78e575b0a054fbfaf4711d1976a79577e982d846",
-            url: "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10777-e3de715/llama-prism-b10777-e3de715-bin-win-hip-radeon-x64.zip",
+            file: "llama-prism-b12232-f702476-bin-win-hip-radeon-x64.zip",
+            sha256: "c897c13c16884129a4d89583adf8ef609d45fdc32b023b0392623ae3f5df1ddf",
+            url: "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/llama-prism-b12232-f702476-bin-win-hip-radeon-x64.zip",
           },
         },
         {
@@ -148,7 +148,7 @@ function platformPackages(): NoticePackage[] {
           license: "MIT",
           purpose: "AMD matrix libraries and kernel data for the Windows AMD inference runtime",
           notice:
-            "License text: licenses/rocm-LICENSE.txt. Shipped inside llama-prism-b10777-e3de715-bin-win-hip-radeon-x64.zip. Needs amdhip64_7.dll from the AMD Adrenalin driver.",
+            "License text: licenses/rocm-LICENSE.txt. Shipped inside llama-prism-b12232-f702476-bin-win-hip-radeon-x64.zip. Needs amdhip64_7.dll from the AMD Adrenalin driver.",
         },
       ]
     : [];

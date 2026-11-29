@@ -35,7 +35,7 @@ Tests exist for architecture boundaries, business logic, and bugs. Not for the m
 
 Model misbehavior is not a bug. Do not add recovery code, prompt rules, evidence gates, stress ledgers, or status entries for it. Change the tool layer only when the tool itself is wrong, for example a tool-call format the model was not trained on. When a golden task fails because of the model, record nothing and move on.
 
-Ternary Bonsai 2 27B is good at tool calls, code, math, conversation, and reviewing or verifying documents. It is weak at writing prose from scratch, such as stories or long documents, especially outside English. Do not build features that write long documents from scratch yet; start from an existing document, or review and verify one. Better drafting needs a larger local model or an opt-in remote model; both are owner decisions. This is product scope, not misbehavior recovery, so the primary prompt states these limits.
+Ternary Bonsai 2.5 27B is good at tool calls, code, math, conversation, and reviewing or verifying documents. It is weak at writing prose from scratch, such as stories or long documents, especially outside English. Do not build features that write long documents from scratch yet; start from an existing document, or review and verify one. Better drafting needs a larger local model or an opt-in remote model; both are owner decisions. This is product scope, not misbehavior recovery, so the primary prompt states these limits.
 
 ## Minimum Implementation Rule
 
@@ -71,7 +71,7 @@ Documentation is for people. Write the absolute minimum amount of code comments,
 
 - Local and offline first. No cloud dependency, no silent cloud fallback, no telemetry. Customer-owned audit records leave the machine only by explicit export.
 - No AI infrastructure vocabulary in the ordinary user experience. Outcome-first, previewable, reversible, evidence-linked work with citations.
-- Hardware-aware defaults, not user-managed model configuration. Ternary Bonsai 2 27B is the default generation model and Qwen3-Embedding-0.6B the managed encoder ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#model-and-hardware)). Model installation is managed and catalog-driven, never arbitrary paths or unsigned manifests.
+- Hardware-aware defaults, not user-managed model configuration. Ternary Bonsai 2.5 27B is the default generation model and Qwen3-Embedding-0.6B the managed encoder ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#model-and-hardware)). Model installation is managed and catalog-driven, never arbitrary paths or unsigned manifests.
 - The model never gets host authority. Agent-authored commands run without command or content security filters inside the microVM. Typed host boundaries control the small set of data and actions that can leave it.
 - Hostile document processing and agent-authored Python, Node.js, and `/bin/sh` run only inside the session-scoped no-network microVM (a virtual machine with no network interface) with a live read-only selected-folder mount and a persistent 128 MiB workspace. Command, URL, or address matching is never network isolation.
 - Host filesystem authority stays in Core. The guest gets `/source` read-only and `/workspace` writable. Destructive or consequential host actions are approval-gated. Approved external connections go through a separate typed, audited broker.

@@ -5,7 +5,8 @@ import { existsSync } from "node:fs";
 // biome-ignore lint/style/noRestrictedImports: Development setup reads the pinned asset manifests.
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { runtimeResourceNames } from "./package-image-resources.js";
+import { hashFile } from "./package-compliance.js";
+import { stagedRuntimeDigest } from "./package-image-resources.js";
 import { canonicalModelPath, packagedModelFiles } from "./src/package-model-contract.js";
 import { nativeRuntimePackages } from "./src/runtime-package-contract.js";
 
@@ -37,10 +38,11 @@ function prepareModels(): void {
 async function prepareRuntimes(): Promise<void> {
   const manifest = JSON.parse(
     await readFile(join(repositoryRoot, "assets/inference-runtime.json"), "utf8"),
-  ) as Parameters<typeof runtimeResourceNames>[0];
+  ) as { platforms: Record<string, { stagedSha256: string }> };
   for (const platform of nativeRuntimePackages()) {
     const directory = join(repositoryRoot, "packages/eval/.generated/inference", platform);
-    if (runtimeResourceNames(manifest, platform).every((name) => existsSync(join(directory, name))))
+    const expected = manifest.platforms[platform]?.stagedSha256;
+    if (existsSync(directory) && (await stagedRuntimeDigest(hashFile, directory)) === expected)
       continue;
     console.log(`[Garden Desk setup] Downloading the ${platform} runtime.`);
     run("packages/eval/src/gates/fetch-inference-runtime.ts", ["--platform", platform]);

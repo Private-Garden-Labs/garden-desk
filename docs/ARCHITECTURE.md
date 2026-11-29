@@ -47,12 +47,12 @@ Desktop (Tauri v2, React)
 
 ## Model And Hardware
 
-- The generation model is Ternary Bonsai 2 27B (`PQ2_0`) with its Q8_0 image projector. The encoder is Qwen3-Embedding-0.6B. `assets/models.json` pins each file, and `assets/inference-runtime.json` pins the PrismML llama.cpp fork builds for Metal, CUDA 13.3, and AMD HIP.
+- The generation model is Ternary Bonsai 2.5 27B (`PQ2_0`) with its Q8_0 image projector. The encoder is Qwen3-Embedding-0.6B. `assets/models.json` pins each file, and `assets/inference-runtime.json` pins the PrismML llama.cpp fork builds for Metal, CUDA 13.3, and AMD HIP.
 - The encoder runs on the CPU and stays loaded beside the generation model, so it does not use the GPU memory budget.
 - Packages are self-contained, so first launch downloads nothing.
 - The context cache is FP16. Core fits the context once to the inference memory budget, between 32K and 128K tokens. The server's reasoning budget is 32,768 tokens. Thinking levels are None, Medium, and Extended.
 - A Mac needs at least 16 GiB of memory. The inference budget is 10 GiB below 24 GiB and 16 GiB from 24 GiB up.
-- On Windows the worker prefers one dedicated GPU, then one integrated GPU. Either one needs at least 10.44 GB of usable memory (a 12 GB card), with a budget of up to 16 GiB. Core reserves 4 GiB of RAM for inference with a dedicated GPU and the whole budget with an integrated GPU, plus 4 GiB for the host and 1 GiB for each agent session, so 16 GB of RAM is enough with a dedicated GPU. Intel graphics are not supported.
+- On Windows the worker prefers one dedicated GPU, then one integrated GPU. Either one needs at least 10.49 GB of usable memory (a 12 GB card), with a budget of up to 16 GiB. Core reserves 4 GiB of RAM for inference with a dedicated GPU and the whole budget with an integrated GPU, plus 4 GiB for the host and 1 GiB for each agent session, so 16 GB of RAM is enough with a dedicated GPU. Intel graphics are not supported.
 
 ## Code Map
 
@@ -78,7 +78,7 @@ site/              website, admin, and blog; page copy in 28 languages in site/l
 - Hostile files and agent code run only in the no-network microVM. GPU inference stays host-native inside an OS sandbox.
 - Core is TypeScript on Node.js. Rust and Swift own only OS capabilities.
 - The desktop is Tauri v2 and React with a thin Rust host. This replaced an earlier Electron plan.
-- The model is Ternary Bonsai 2 27B on the PrismML fork. Stock llama.cpp cannot read `PQ2_0`. AMD on Windows uses HIP, not Vulkan.
+- The model is Ternary Bonsai 2.5 27B on the PrismML fork. Stock llama.cpp cannot read `PQ2_0`. AMD on Windows uses HIP, not Vulkan.
 - Sampling follows the model card: temperature 1 for chat, with greedy decoding only for JSON. There is no separate output token limit.
 - Product contracts do not depend on one model family. Each model, runtime, and hardware combination is certified on its own.
 - Garden Desk is licensed Apache-2.0. Contributions use a DCO sign-off with no CLA.
