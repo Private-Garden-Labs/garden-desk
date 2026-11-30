@@ -173,6 +173,16 @@ describe("M3 Windows transport helper", () => {
 });
 
 describe("M3 Windows inference runtime", () => {
+  it("compiles the workers before deploying their runtime", async () => {
+    const build = await readFile(
+      "packages/workers/native/windows-appcontainer-launcher/build.ts",
+      "utf8",
+    );
+    const compile = build.indexOf('run(process.execPath, [tsc, "-b", "packages/workers"])');
+    expect(compile).toBeGreaterThanOrEqual(0);
+    expect(build.indexOf("deployRuntime(workspaceRoot)")).toBeGreaterThan(compile);
+  });
+
   it("verifies the staged runtime before signing and keeps vendor signatures", async () => {
     const [source, manifest] = await Promise.all([
       readFile(join(process.cwd(), "packages/desktop/package-image-resources.ts"), "utf8"),
