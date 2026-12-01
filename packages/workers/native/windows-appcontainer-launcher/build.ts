@@ -102,6 +102,8 @@ if (process.platform === "win32") {
   const root = join(workspaceRoot, "packages/workers/native/windows-appcontainer-launcher");
   const generated = join(root, ".generated");
   const target = join(generated, "target");
+  const tsc = join(workspaceRoot, "node_modules/typescript/bin/tsc");
+  run(process.execPath, [tsc, "-b", "packages/workers"]);
   deployRuntime(workspaceRoot);
   mkdirSync(generated, { recursive: true });
   run("cargo", ["build", "--release", "--locked", "--manifest-path", join(root, "Cargo.toml")], {
