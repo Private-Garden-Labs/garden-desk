@@ -8,6 +8,7 @@ import type {
   InferenceWorkerRequest,
   InferenceWorkerResponse,
   JobId,
+  ModelPlacement,
   ModelRuntimeStatus,
   RequestId,
   StructuredGenerationRequest,
@@ -62,6 +63,8 @@ export interface InferenceExecution {
 export interface InferencePort {
   execute(execution: InferenceExecution): Promise<InferenceWorkerResponse>;
   unload(): Promise<boolean>;
+  residentPlacement?(): ModelPlacement | undefined;
+  restart?(signal: AbortSignal): Promise<boolean>;
 }
 
 export interface ImageInspectionInput {

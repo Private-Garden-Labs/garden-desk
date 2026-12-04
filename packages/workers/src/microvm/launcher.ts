@@ -47,7 +47,7 @@ export type AgentExecutionUpdate =
   | {
       kind: "diagnostic";
       code: AgentVmDiagnosticCode;
-      platform: "guest" | "macos" | "windows";
+      platform: "guest" | "macos";
       platformCode?: string | undefined;
     };
 

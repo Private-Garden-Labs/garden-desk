@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { nativeRuntimePackages } from "./runtime-package-contract.js";
 
-describe("M3 Windows package contract", () => {
-  it("ships CUDA and HIP packages together", () => {
-    expect(nativeRuntimePackages("win32", "x64")).toEqual(["windows-cuda-x64", "windows-hip-x64"]);
+describe("Splash package contract", () => {
+  it("rejects unsupported Windows hosts", () => {
+    expect(() => nativeRuntimePackages("win32", "x64")).toThrow("Unsupported");
   });
 
   it("preserves the certified Apple silicon Metal package", () => {

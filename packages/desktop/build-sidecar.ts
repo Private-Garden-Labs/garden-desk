@@ -5,7 +5,7 @@ import { chmod, copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { signExecutable, stripWindowsSignature } from "./build-signing.js";
+import { signExecutable } from "./build-signing.js";
 import { debugSidecarCheckArguments } from "./debug-sidecar-check.js";
 import { installResources } from "./package-resources.js";
 import { seaConfiguration } from "./sidecar-sea.js";
@@ -25,16 +25,6 @@ function run(command: string, args: string[], env?: NodeJS.ProcessEnv): void {
   if (result.status === 0) return;
   const detail = result.error?.message ?? result.stderr ?? result.stdout ?? "unknown failure";
   throw new Error(`${command} failed: ${detail}`);
-}
-
-function targetTriple(): string {
-  const triples: Record<string, string> = {
-    "darwin-arm64": "aarch64-apple-darwin",
-    "win32-x64": "x86_64-pc-windows-msvc",
-  };
-  const triple = triples[`${process.platform}-${process.arch}`];
-  if (triple === undefined) throw new Error("Unsupported Garden Desk desktop build host.");
-  return triple;
 }
 
 function compileSharedRuntime(): void {
@@ -87,20 +77,13 @@ async function prepareSea(bundle: string): Promise<string> {
     throw new Error(`Expected Node v24.22.0, received ${process.version}.`);
   }
   const blob = join(generatedRoot, "garden-desk-core.blob");
-  const executable = join(
-    generatedRoot,
-    process.platform === "win32" ? "garden-desk-core.exe" : "garden-desk-core",
-  );
+  const executable = join(generatedRoot, "garden-desk-core");
   const config = join(generatedRoot, "sea-config.json");
   await writeFile(config, seaConfiguration(bundle, blob));
   run(process.execPath, ["--experimental-sea-config", config]);
   await copyFile(process.execPath, executable);
   const postject = join(desktopRoot, "node_modules", "postject", "dist", "cli.js");
-  if (process.platform === "darwin") {
-    spawnSync("codesign", ["--remove-signature", executable]);
-  } else {
-    stripWindowsSignature(executable);
-  }
+  spawnSync("codesign", ["--remove-signature", executable]);
   const args = [
     executable,
     "NODE_SEA_BLOB",
@@ -108,12 +91,15 @@ async function prepareSea(bundle: string): Promise<string> {
     "--sentinel-fuse",
     "NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2",
   ];
-  if (process.platform === "darwin") args.push("--macho-segment-name", "NODE_SEA");
+  args.push("--macho-segment-name", "NODE_SEA");
   run(process.execPath, [postject, ...args]);
   return executable;
 }
 
 export async function buildSidecar(mode: DesktopBuildMode, check = false): Promise<void> {
+  if (process.platform !== "darwin" || process.arch !== "arm64") {
+    throw new Error("Garden Desk requires Apple silicon and macOS 26.4 or later.");
+  }
   await rm(generatedRoot, { recursive: true, force: true });
   await rm(resourcesRoot, { recursive: true, force: true });
   await mkdir(generatedRoot, { recursive: true });
@@ -126,18 +112,20 @@ export async function buildSidecar(mode: DesktopBuildMode, check = false): Promi
   const executable = await prepareSea(bundle);
   await chmod(executable, 0o755);
   const signingMode = signExecutable(executable);
-  const extension = process.platform === "win32" ? ".exe" : "";
-  const installed = join(binariesRoot, `garden-desk-core-${targetTriple()}${extension}`);
+  const installed = join(binariesRoot, "garden-desk-core-aarch64-apple-darwin");
   await copyFile(executable, installed);
   await chmod(installed, 0o755);
   if (check) run(process.execPath, debugSidecarCheckArguments(repositoryRoot, installed));
   const executableSha256 = await sha256(installed);
-  const resources = await installResources({ executableSha256, signingMode }, targetTriple(), mode);
+  const resources = await installResources(
+    { executableSha256, signingMode },
+    "aarch64-apple-darwin",
+  );
   const record = {
     schemaVersion: 1,
     buildMode: mode,
     nodeVersion: process.version,
-    targetTriple: targetTriple(),
+    targetTriple: "aarch64-apple-darwin",
     signingMode,
     executableSha256,
     bundleSha256: await sha256(bundle),

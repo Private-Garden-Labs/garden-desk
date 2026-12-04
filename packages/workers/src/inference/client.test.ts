@@ -12,7 +12,6 @@ import type {
   NativeWorkerLauncher,
   NativeWorkerLaunchRequest,
 } from "../native/launcher.js";
-import { WindowsNativeWorkerLauncher } from "../native/windows.js";
 import { InferenceWorkerClient, InferenceWorkerError } from "./client.js";
 import { serverRequest } from "./server-http.js";
 
@@ -59,8 +58,14 @@ const largeGeneration = InferenceWorkerRequestSchema.parse({
 
 function completionServer() {
   return createServer((req, res) => {
-    if (req.url === "/health") {
-      res.end("{}");
+    if (req.url === "/status") {
+      res.end(
+        JSON.stringify({
+          ready: true,
+          maximum_context_tokens: 32768,
+          memory_actual: { allocated_bytes: 4096 },
+        }),
+      );
       return;
     }
     req.resume();
@@ -74,10 +79,7 @@ function completionServer() {
 }
 
 it("accepts 16384 tool tokens with the pinned server event metadata", async () => {
-  const socket =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\garden-desk-stream-${process.pid}`
-      : join(tmpdir(), `garden-desk-stream-${process.pid}.sock`);
+  const socket = join(tmpdir(), `garden-desk-stream-${process.pid}.sock`);
   const event = `data: ${JSON.stringify({
     choices: [
       {
@@ -119,27 +121,18 @@ it("accepts 16384 tool tokens with the pinned server event metadata", async () =
 });
 
 it("reports the server allocation measurements with the inference result", async () => {
-  const socket =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\garden-desk-memory-${process.pid}`
-      : join(tmpdir(), `garden-desk-memory-${process.pid}.sock`);
+  const socket = join(tmpdir(), `garden-desk-memory-${process.pid}.sock`);
   const server = completionServer();
   await new Promise<void>((accept) => server.listen(socket, accept));
   const client = new InferenceWorkerClient(
     {
-      gpu: { backend: "cuda", memoryKind: "dedicated" },
+      gpu: { backend: "metal", memoryKind: "unified" },
       async launch() {
         const child = Object.assign(new EventEmitter(), {
           stdout: new PassThrough(),
           stderr: new PassThrough(),
           stdin: new PassThrough(),
         });
-        setTimeout(() => {
-          child.stderr.write(
-            "load_tensors: CUDA0 model buffer size = 12000.00 MiB\nllama_kv_cache: CUDA0 KV buffer size = 256.00 MiB\nllama_memory_recurrent: CUDA0 RS buffer size = 128.00 MiB\ngraph_reserve: CUDA0 compute buffer size = 64.00 MiB\nllama_context: CUDA_Host output buffer size = 2.00 MiB\n",
-          );
-          child.stdout.write("listening on unix://private");
-        }, 0);
         return {
           process: child as unknown as NativeWorkerHandle["process"],
           connect: () => createConnection(socket),
@@ -159,7 +152,7 @@ it("reports the server allocation measurements with the inference result", async
       timeoutMs: 2_000,
     });
     expect(result).toMatchObject({
-      memory: { gpuMemoryBytes: 12448 * 1024 ** 2, cpuRamBytes: 2 * 1024 ** 2 },
+      memory: { gpuMemoryBytes: 4096 },
     });
   } finally {
     await client.unload();
@@ -207,29 +200,20 @@ describe("M2 inference worker containment", () => {
       (error) => error instanceof InferenceWorkerError && error.code === "cancelled",
     );
   });
-
-  it.skipIf(process.platform === "win32" && process.arch === "x64")(
-    "reports unsupported Windows launcher platforms as typed unsupported",
-    async () => {
-      await expect(
-        new WindowsNativeWorkerLauncher().launch({
-          workerEntryPath: "unused",
-          memoryBudgetBytes: 1024,
-        }),
-      ).rejects.toMatchObject({ code: "unsupported" });
-    },
-  );
 });
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: one transport case keeps its server and cleanup together.
 it("uses private HTTP, reuses the server, and cancels a stream before reuse", async () => {
-  const socket =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\garden-desk-test-${process.pid}`
-      : join(tmpdir(), `garden-desk-test-${process.pid}.sock`);
+  const socket = join(tmpdir(), `garden-desk-test-${process.pid}.sock`);
   const server = createServer((req, res) => {
     if (req.url !== "/v1/chat/completions") {
-      res.end(req.url === "/slots" ? "[]" : "{}");
+      res.end(
+        JSON.stringify({
+          ready: true,
+          maximum_context_tokens: 32768,
+          memory_actual: { allocated_bytes: 4096 },
+        }),
+      );
       return;
     }
     let body = "";
@@ -250,7 +234,6 @@ it("uses private HTTP, reuses the server, and cancels a stream before reuse", as
   await new Promise<void>((accept) => server.listen(socket, accept));
   let launches = 0;
   const launcher: NativeWorkerLauncher = {
-    availableMemoryBytes: async () => 2 ** 34 - launches * 2 ** 30,
     async launch() {
       launches++;
       const child = Object.assign(new EventEmitter(), {
@@ -258,7 +241,6 @@ it("uses private HTTP, reuses the server, and cancels a stream before reuse", as
         stderr: new PassThrough(),
         stdin: new PassThrough(),
       });
-      setTimeout(() => child.stdout.write("listening on unix://private"), 0);
       return {
         process: child as unknown as NativeWorkerHandle["process"],
         connect: () => createConnection(socket),
@@ -290,7 +272,7 @@ it("uses private HTTP, reuses the server, and cancels a stream before reuse", as
     await expect(client.execute({ ...base, request: auto })).resolves.toMatchObject({
       operation: "generate",
     });
-    expect(launches).toBe(1);
+    expect(launches).toBe(2);
   } finally {
     await client.unload();
     await new Promise<void>((accept) => server.close(() => accept()));

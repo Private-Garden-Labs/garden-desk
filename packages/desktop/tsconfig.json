@@ -18,6 +18,7 @@
     "src/i18n/locales/en.json",
     "build-signing.ts",
     "package-compliance.ts",
+    "fetch-inference-runtime.ts",
     "package-image-resources.ts",
     "package-output-cleanup.ts",
     "prepare-dev-assets.ts",

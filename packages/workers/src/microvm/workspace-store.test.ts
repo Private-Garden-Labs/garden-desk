@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -185,12 +185,11 @@ describe("agent workspace blob integrity", () => {
     const bytes = Buffer.from("outside");
     const contentHash = createHash("sha256").update(bytes).digest("hex");
     await store.commit(sessionId, [file("result.txt", bytes)]);
-    const outside = join(root, process.platform === "win32" ? "outside" : "outside.txt");
+    const outside = join(root, "outside.txt");
     const blob = join(root, "blobs", contentHash);
-    if (process.platform === "win32") await mkdir(outside);
-    else await writeFile(outside, bytes);
+    await writeFile(outside, bytes);
     await rm(blob);
-    await symlink(outside, blob, process.platform === "win32" ? "junction" : "file");
+    await symlink(outside, blob, "file");
 
     await expect(store.load(sessionId)).rejects.toThrow("workspace_blob_invalid");
   });

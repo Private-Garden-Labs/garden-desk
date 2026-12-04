@@ -28,15 +28,10 @@ function argument(name: string): string | undefined {
 }
 
 const repository = process.cwd();
-const macos = process.platform === "darwin";
+if (process.platform !== "darwin") throw new Error("Apple silicon is required.");
 const label = argument("--label") ?? INFERENCE_PROFILE.modelId;
 const runtimeDirectory =
-  argument("--runtime") ??
-  join(
-    repository,
-    "packages/eval/.generated/inference",
-    macos ? "macos-arm64" : "windows-cuda-x64",
-  );
+  argument("--runtime") ?? join(repository, "packages/eval/.generated/inference", "macos-arm64");
 const imageRoot = argument("--images") ?? join(repository, "packages/workers/images");
 const outputDirectory = join(repository, "packages/eval/.generated/stress-comparison");
 const caseLimitMs = Number(argument("--case-timeout") ?? 15 * 60_000);
@@ -65,22 +60,9 @@ async function openCore(root: string): Promise<GardenDeskCore> {
     profile: "auto",
     migrationDirectory: join(repository, "packages/core/src/workspace/migrations"),
     promptDirectory,
-    workerEntryPath: macos ? developmentInferenceWorkerEntryPath() : "",
-    ...(macos
-      ? {}
-      : {
-          inferenceHelperPath: join(
-            repository,
-            "packages/workers/native/windows-appcontainer-launcher/.generated/garden-desk-appcontainer-launcher.exe",
-          ),
-        }),
-    inferenceRuntimePath: join(runtimeDirectory, macos ? "llama-server" : "llama-server.exe"),
-    agentHelperPath: macos
-      ? macosHelper
-      : join(
-          repository,
-          "packages/workers/native/windows-hcs-helper/.generated/garden-desk-hcs-helper.exe",
-        ),
+    workerEntryPath: developmentInferenceWorkerEntryPath(),
+    inferenceRuntimePath: runtimeDirectory,
+    agentHelperPath: macosHelper,
     agentImageRoot: imageRoot,
   });
 }

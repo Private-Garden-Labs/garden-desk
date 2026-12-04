@@ -1,19 +1,10 @@
 import { createHash } from "node:crypto";
-import { constants, createReadStream } from "node:fs";
-import {
-  chmod,
-  copyFile,
-  lstat,
-  mkdir,
-  mkdtemp,
-  readFile,
-  realpath,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { isAbsolute, join, relative, resolve } from "node:path";
-import { InstalledModelStoreSchema } from "@gardendesk/shared";
+import { createReadStream } from "node:fs";
+import { chmod, lstat, mkdir, realpath } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { type ModelAsset, ModelManifestSchema } from "@gardendesk/shared";
+import catalog from "../../../../assets/models.json" with { type: "json" };
+import { downloadModelFile } from "./model-download.js";
 
 export interface StagedModel {
   path: string;
@@ -21,28 +12,6 @@ export interface StagedModel {
   dispose(): Promise<void>;
 }
 
-export async function initializeEmptyModelStore(root: string): Promise<void> {
-  try {
-    await mkdir(root, { mode: 0o700 });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-  }
-  const state = await lstat(root);
-  const wrongOwner = process.getuid !== undefined && state.uid !== process.getuid();
-  if (!state.isDirectory() || state.isSymbolicLink() || wrongOwner) {
-    throw new Error("model_store_unsafe");
-  }
-  await chmod(root, 0o700);
-  try {
-    await writeFile(
-      join(root, "installed-models.json"),
-      `${JSON.stringify({ schemaVersion: 1, models: [] })}\n`,
-      { encoding: "utf8", flag: "wx", mode: 0o600 },
-    );
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-  }
-}
 export async function digest(path: string, signal?: AbortSignal): Promise<string> {
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(path)) {
@@ -53,69 +22,78 @@ export async function digest(path: string, signal?: AbortSignal): Promise<string
   return hash.digest("hex");
 }
 
-export class ModelResolver {
-  private constructor(
-    private readonly root: string,
-    private readonly store: ReturnType<typeof InstalledModelStoreSchema.parse>,
-  ) {}
+async function cacheDirectory(parent: string, name: string) {
+  const directory = join(parent, name);
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  if ((await realpath(directory)) !== directory) throw new Error("model_path_unsafe");
+  return directory;
+}
 
-  static async open(root: string): Promise<ModelResolver> {
-    const resolvedRoot = await realpath(resolve(root));
-    const manifestPath = join(resolvedRoot, "installed-models.json");
-    const manifestState = await lstat(manifestPath);
-    if (!manifestState.isFile() || manifestState.isSymbolicLink()) {
-      throw new Error("model_store_manifest_unsafe");
+const assets = ModelManifestSchema.parse(catalog).models;
+
+export class ModelResolver {
+  private readonly verified = new Map<string, string>();
+
+  private constructor(private readonly root: string) {}
+
+  static async open(root: string) {
+    await mkdir(root, { recursive: true, mode: 0o700 });
+    const state = await lstat(root);
+    const wrongOwner = process.getuid !== undefined && state.uid !== process.getuid();
+    if (!state.isDirectory() || state.isSymbolicLink() || wrongOwner) {
+      throw new Error("model_store_unsafe");
     }
-    const store = InstalledModelStoreSchema.parse(JSON.parse(await readFile(manifestPath, "utf8")));
-    return new ModelResolver(resolvedRoot, store);
+    if ((state.mode & 0o777) !== 0o700) await chmod(root, 0o700);
+    return new ModelResolver(await realpath(root));
   }
 
-  async resolve(modelId: string, signal?: AbortSignal): Promise<StagedModel> {
+  async resolve(id: string, signal?: AbortSignal): Promise<StagedModel> {
     signal?.throwIfAborted();
-    const model = this.store.models.find((candidate) => candidate.modelId === modelId);
-    if (model === undefined) throw new Error("missing_model");
-    const candidate = join(this.root, model.storeKey);
-    const resolved = await realpath(candidate);
-    signal?.throwIfAborted();
-    const pathFromRoot = relative(this.root, resolved);
-    if (isAbsolute(pathFromRoot) || pathFromRoot.startsWith(".."))
-      throw new Error("model_path_unsafe");
-    const state = await lstat(candidate);
-    if (!state.isFile() || state.isSymbolicLink() || state.nlink !== 1) {
-      throw new Error("model_path_unsafe");
+    const model = assets.find((entry) => entry.id === id);
+    if (!model || !["generation", "multimodal_projector", "embedding"].includes(model.role))
+      throw new Error("missing_model");
+    const group = model.companionFor ?? id;
+    const family = assets.filter((entry) => entry.id === group || entry.companionFor === group);
+    const version = createHash("sha256")
+      .update(family.map((asset) => asset.sha256).join(""))
+      .digest("hex");
+    const directory = await cacheDirectory(this.root, version);
+    const files = family.filter((entry) => entry.id === id || entry.companionFor === id);
+    let byteLength = 0;
+    for (const file of files) {
+      signal?.throwIfAborted();
+      await this.cacheFile(file, directory, signal);
+      byteLength += file.byteLength;
     }
-    const stagedRoot = await mkdtemp(join(tmpdir(), "garden-desk-model-"));
-    const stagedPath = join(stagedRoot, model.storeKey);
-    try {
-      signal?.throwIfAborted();
-      await copyFile(resolved, stagedPath, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
-      signal?.throwIfAborted();
-      const stagedState = await lstat(stagedPath);
+    return { path: join(directory, model.bundlePath), byteLength, async dispose() {} };
+  }
+
+  private async cacheFile(file: ModelAsset, root: string, signal?: AbortSignal) {
+    const components = file.bundlePath.split("/");
+    const name = basename(file.bundlePath);
+    let directory = root;
+    for (const component of components.slice(0, -1))
+      directory = await cacheDirectory(directory, component);
+    const path = join(directory, name);
+    const state = await lstat(path, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return undefined;
+    });
+    if (state !== undefined) {
+      if (!state.isFile() || state.nlink !== 1n) throw new Error("model_path_unsafe");
+      const stamp = `${state.ino}-${state.ctimeNs}`;
+      if (this.verified.get(path) === stamp) return;
       if (
-        !stagedState.isFile() ||
-        stagedState.isSymbolicLink() ||
-        stagedState.nlink !== 1 ||
-        stagedState.size !== model.byteLength ||
-        (await digest(stagedPath, signal)) !== model.sha256
+        state.size === BigInt(file.byteLength) &&
+        (state.mode & 0o222n) === 0n &&
+        (await digest(path, signal)) === file.sha256
       ) {
-        throw new Error("model_integrity_failed");
+        this.verified.set(path, stamp);
+        return;
       }
-      signal?.throwIfAborted();
-      await chmod(stagedPath, 0o400);
-      const resolvedStagedPath = await realpath(stagedPath);
-      let disposed = false;
-      return {
-        path: resolvedStagedPath,
-        byteLength: model.byteLength,
-        async dispose() {
-          if (disposed) return;
-          disposed = true;
-          await rm(stagedRoot, { recursive: true, force: true });
-        },
-      };
-    } catch (error) {
-      await rm(stagedRoot, { recursive: true, force: true });
-      throw error;
     }
+    await downloadModelFile(file, path, signal);
+    const installed = await lstat(path, { bigint: true });
+    this.verified.set(path, `${installed.ino}-${installed.ctimeNs}`);
   }
 }

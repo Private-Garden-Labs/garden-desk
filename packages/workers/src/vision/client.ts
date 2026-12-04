@@ -1,6 +1,10 @@
 // biome-ignore lint/style/noRestrictedImports: Core supplies a staged image; this boundary sends its bytes to the private server.
 import { readFile } from "node:fs/promises";
-import { INFERENCE_PROFILE } from "@gardendesk/shared";
+import {
+  DEFAULT_MODEL_PLACEMENT,
+  INFERENCE_PROFILE,
+  type ModelPlacement,
+} from "@gardendesk/shared";
 import { completeChat } from "../inference/server-chat.js";
 import { startServer } from "../inference/server-runtime.js";
 import type { NativeWorkerLauncher } from "../native/launcher.js";
@@ -15,10 +19,11 @@ export interface VisionExecution {
   timeoutMs: number;
 }
 
-export class LlamaVisionClient {
+export class SplashVisionClient {
   constructor(
     private readonly launcher: NativeWorkerLauncher,
     private readonly entryPath: string,
+    private readonly getPlacement: () => ModelPlacement = () => DEFAULT_MODEL_PLACEMENT,
   ) {}
 
   async inspect(input: VisionExecution): Promise<{ text: string }> {
@@ -33,7 +38,11 @@ export class LlamaVisionClient {
     const handle = await startServer(
       this.launcher,
       this.entryPath,
-      { ...input, contextTokens: INFERENCE_PROFILE.imageContextTokens, speculation: "none" },
+      {
+        ...input,
+        contextTokens: INFERENCE_PROFILE.imageContextTokens,
+        placement: this.getPlacement(),
+      },
       signal,
     );
     try {
@@ -58,8 +67,7 @@ export class LlamaVisionClient {
           top_k: 20,
           min_p: 0,
           presence_penalty: 1.5,
-          repeat_penalty: 1,
-          chat_template_kwargs: { enable_thinking: false, preserve_thinking: false },
+          reasoning_effort: "none",
         },
         signal,
       );

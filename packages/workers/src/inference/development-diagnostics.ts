@@ -1,8 +1,6 @@
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFile, chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 
 const MAX_WORKER_DIAGNOSTIC_BYTES = 1024 * 1024;
 const MAX_WORKER_DIAGNOSTIC_RECORD_BYTES = 64 * 1024;
@@ -11,45 +9,6 @@ const MAX_DIAGNOSTIC_MESSAGE_CHARACTERS = 4 * 1024;
 const MAX_DIAGNOSTIC_STACK_CHARACTERS = 8 * 1024;
 const MAX_DIAGNOSTIC_CAUSE_CHARACTERS = 4 * 1024;
 const MAX_DIAGNOSTIC_CAUSE_PROPERTIES = 8;
-const run = promisify(execFile);
-
-const WINDOWS_PRIVATE_DIRECTORY_SCRIPT = `
-$ErrorActionPreference = 'Stop'
-$path = [Environment]::GetEnvironmentVariable('GARDEN_DESK_DIAGNOSTIC_PATH', 'Process')
-$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
-if ([string]::IsNullOrEmpty($path) -or $null -eq $sid) { throw 'missing diagnostic identity' }
-$acl = [Security.AccessControl.DirectorySecurity]::new()
-$acl.SetOwner($sid)
-$acl.SetAccessRuleProtection($true, $false)
-$inheritance = [Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [Security.AccessControl.InheritanceFlags]::ObjectInherit
-$rule = [Security.AccessControl.FileSystemAccessRule]::new($sid, [Security.AccessControl.FileSystemRights]::FullControl, $inheritance, [Security.AccessControl.PropagationFlags]::None, [Security.AccessControl.AccessControlType]::Allow)
-[void]$acl.AddAccessRule($rule)
-if (Test-Path -LiteralPath $path) {
-  try { [IO.Directory]::SetAccessControl($path, $acl) } catch [UnauthorizedAccessException] { & icacls.exe $path /inheritance:r /grant:r "*$($sid.Value):(OI)(CI)F" | Out-Null; if ($LASTEXITCODE -ne 0) { throw 'diagnostic directory ACL repair failed' } }
-} else {
-  [void][IO.Directory]::CreateDirectory($path, $acl)
-}
-$actual = [IO.Directory]::GetAccessControl($path)
-$rules = @($actual.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]))
-if (-not $actual.AreAccessRulesProtected -or $actual.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value -or $rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $sid.Value -or $rules[0].AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow) { throw 'diagnostic directory DACL verification failed' }
-`;
-
-const WINDOWS_PRIVATE_FILE_SCRIPT = `
-$ErrorActionPreference = 'Stop'
-$path = [Environment]::GetEnvironmentVariable('GARDEN_DESK_DIAGNOSTIC_PATH', 'Process')
-$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
-if ([string]::IsNullOrEmpty($path) -or $null -eq $sid -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'missing diagnostic file identity' }
-$acl = [Security.AccessControl.FileSecurity]::new()
-$acl.SetOwner($sid)
-$acl.SetAccessRuleProtection($true, $false)
-$rule = [Security.AccessControl.FileSystemAccessRule]::new($sid, [Security.AccessControl.FileSystemRights]::FullControl, [Security.AccessControl.InheritanceFlags]::None, [Security.AccessControl.PropagationFlags]::None, [Security.AccessControl.AccessControlType]::Allow)
-[void]$acl.AddAccessRule($rule)
-[IO.File]::SetAccessControl($path, $acl)
-$actual = [IO.File]::GetAccessControl($path)
-$rules = @($actual.GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]))
-if (-not $actual.AreAccessRulesProtected -or $actual.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value -or $rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $sid.Value -or $rules[0].AccessControlType -ne [Security.AccessControl.AccessControlType]::Allow) { throw 'diagnostic file DACL verification failed' }
-`;
-
 declare global {
   var __GARDEN_DESK_DEVELOPMENT_BUILD__: boolean | undefined;
   var __GARDEN_DESK_DEVELOPMENT_DIAGNOSTIC_ROOT__: string | undefined;
@@ -185,28 +144,13 @@ export async function recordDevelopmentHostFailure(
   }
 }
 
-async function secureWindowsPath(path: string, script: string): Promise<void> {
-  await run("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], {
-    env: { ...process.env, GARDEN_DESK_DIAGNOSTIC_PATH: path },
-    windowsHide: true,
-  });
-}
-
 async function makePrivateDiagnosticDirectory(path: string): Promise<void> {
-  if (process.platform === "win32") {
-    await secureWindowsPath(path, WINDOWS_PRIVATE_DIRECTORY_SCRIPT);
-    return;
-  }
   await mkdir(path, { recursive: true, mode: 0o700 });
   await chmod(path, 0o700);
 }
 
 async function makePrivateDiagnosticFile(path: string): Promise<void> {
   await writeFile(path, Buffer.alloc(0), { flag: "wx", mode: 0o600 });
-  if (process.platform === "win32") {
-    await secureWindowsPath(path, WINDOWS_PRIVATE_FILE_SCRIPT);
-    return;
-  }
   await chmod(path, 0o600);
 }
 

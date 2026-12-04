@@ -1,4 +1,4 @@
-import { availableParallelism, totalmem } from "node:os";
+import { availableParallelism, cpus, totalmem } from "node:os";
 import { INFERENCE_PROFILE, type InferenceProfile } from "@gardendesk/shared";
 import { AGENT_WORKER_LIMITS } from "../agent/limits.js";
 
@@ -13,25 +13,23 @@ export function resolveInferenceHardwarePolicy(
   _profile: InferenceProfile,
   platform: NodeJS.Platform = process.platform,
   totalMemoryBytes: number = totalmem(),
+  cpuModel: string = cpus()[0]?.model ?? "",
 ): InferenceHardwarePolicy {
-  if (platform === "win32") {
-    return { supported: true, memoryBudgetBytes: INFERENCE_PROFILE.memoryBudgetBytes };
-  }
   if (platform !== "darwin") {
     return { supported: false, message: "This operating system is not supported." };
   }
+  const chip = /^Apple M(\d+)/u.exec(cpuModel);
+  if (!chip || Number(chip[1]) < 3)
+    return { supported: false, message: "Garden Desk requires a Mac with an M3 or later chip." };
   if (totalMemoryBytes < INFERENCE_PROFILE.minimumMacMemoryBytes) {
     return {
       supported: false,
-      message: "Garden Desk requires a Mac with at least 16 GB of memory.",
+      message: "Garden Desk requires a Mac with at least 24 GB of memory.",
     };
   }
   return {
     supported: true,
-    memoryBudgetBytes:
-      totalMemoryBytes < INFERENCE_PROFILE.fullBudgetMacMemoryBytes
-        ? INFERENCE_PROFILE.reducedMemoryBudgetBytes
-        : INFERENCE_PROFILE.memoryBudgetBytes,
+    memoryBudgetBytes: Math.floor(totalMemoryBytes * 0.75),
   };
 }
 

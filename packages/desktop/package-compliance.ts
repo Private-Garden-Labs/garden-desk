@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
+import runtimeManifest from "../../assets/inference-runtime.json" with { type: "json" };
 
 interface DependencyOrigin {
   file: string;
@@ -25,11 +26,6 @@ interface GuestManifest {
   contents: NoticePackage[];
 }
 
-export interface ExternalPackageFile {
-  source: string;
-  path: string;
-}
-
 export async function hashFile(path: string): Promise<string> {
   const digest = createHash("sha256");
   await new Promise<void>((accept, reject) => {
@@ -51,114 +47,29 @@ async function files(root: string, directory = root): Promise<string[]> {
   return output;
 }
 
+const splash = runtimeManifest.platforms["macos-arm64"];
 const hostPackages = [
   { name: "Node.js", version: "24.22.0", license: "MIT" },
   {
-    name: "llama.cpp (PrismML fork)",
-    version: "prism-b12232-f702476",
-    license: "MIT",
-    notice: "License text: licenses/llama.cpp-LICENSE.txt",
+    name: "Splash",
+    version: runtimeManifest.revision,
+    license: "Apache-2.0",
+    notice: "See inference/macos-arm64/LICENSE and inference/macos-arm64/THIRD_PARTY_NOTICES.",
     source: {
-      file:
-        process.platform === "win32"
-          ? "llama-prism-b12232-f702476-bin-win-cuda-13.3-x64.zip"
-          : "llama-prism-b12232-f702476-bin-macos-arm64.tar.gz",
-      sha256:
-        process.platform === "win32"
-          ? "20601cbf586ca4383b6c0cd9fc8020d24a45b5240da37b445bd01cf4676c5a6c"
-          : "d39332891793dfcaf690ed86a783bd3eda30c5a855c453c179a197236243e19d",
-      url:
-        process.platform === "win32"
-          ? "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/llama-prism-b12232-f702476-bin-win-cuda-13.3-x64.zip"
-          : "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/llama-prism-b12232-f702476-bin-macos-arm64.tar.gz",
+      file: splash.archive,
+      sha256: splash.sha256,
+      url: splash.url,
     },
   },
-  {
-    name: "Ternary Bonsai 2.5 27B GGUF",
-    version: "PQ2_0",
-    license: "Apache-2.0",
-    notice:
-      "Copyright 2026-present Prism ML, Inc. Created using Bonsai by Prism ML. License text: licenses/ternary-bonsai-2.5-LICENSE.txt. Notice: licenses/ternary-bonsai-2.5-NOTICE.txt.",
-  },
-  {
-    name: "Qwen3.8-27B",
-    version: "base model of Ternary Bonsai 2.5",
-    license: "Apache-2.0",
-    notice:
-      "Copyright 2026 Alibaba Cloud. License text: licenses/qwen3.8-LICENSE.txt. https://huggingface.co/Qwen/Qwen3.8-27B",
-  },
-  {
-    name: "Qwen3-Embedding-0.6B GGUF",
-    version: "Q8_0",
-    license: "Apache-2.0",
-    notice:
-      "Copyright Alibaba Cloud. Apache License 2.0 text: licenses/qwen3.8-LICENSE.txt. https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF",
-  },
+  ...splash.wheels.map((wheel) => ({
+    name: wheel.name,
+    version: wheel.version,
+    license: wheel.license,
+    source: { file: wheel.archive, sha256: wheel.sha256, url: wheel.url },
+  })),
   { name: "React", version: "19.3.1", license: "MIT" },
   { name: "Tauri", version: "2.12.4", license: "Apache-2.0 OR MIT" },
 ];
-
-function platformPackages(): NoticePackage[] {
-  return process.platform === "win32"
-    ? [
-        {
-          name: "Microsoft windows-rs",
-          version: "0.61.3",
-          license: "MIT OR Apache-2.0",
-          purpose: "DXCore GPU discovery in the Windows inference helper",
-        },
-        {
-          name: "Microsoft Visual C++ Desktop Runtime",
-          version: "14.0.33321.0",
-          license: "Microsoft Software License Terms",
-          purpose: "application-local Windows inference runtime dependency",
-          source: {
-            file: "Microsoft.VCLibs.x64.14.00.Desktop.appx",
-            sha256: "b56a9101f706f9d95f815f5b7fa6efbac972e86573d378b96a07cff5540c5961",
-            url: "https://download.microsoft.com/download/4/7/c/47c6134b-d61f-4024-83bd-b9c9ea951c25/Microsoft.VCLibs.x64.14.00.Desktop.appx",
-          },
-        },
-        {
-          name: "NVIDIA CUDA Runtime",
-          version: "13.3",
-          license: "NVIDIA CUDA Toolkit EULA",
-          purpose: "packaged NVIDIA CUDA inference runtime",
-          notice: "License text: licenses/cuda-EULA.html (CUDA 13.3).",
-          source: {
-            file: "cudart-llama-bin-win-cuda-13.3-x64.zip",
-            sha256: "1462a050eb4c684921ba51dcc4cc488a036674c3e73e9945ee705b854808d03e",
-            url: "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/cudart-llama-bin-win-cuda-13.3-x64.zip",
-          },
-        },
-        {
-          name: "llama.cpp (PrismML fork) HIP",
-          version: "prism-b12232-f702476",
-          license: "MIT",
-          purpose: "packaged Windows AMD inference runtime",
-          notice: "License text: licenses/llama.cpp-LICENSE.txt",
-          source: {
-            file: "llama-prism-b12232-f702476-bin-win-hip-radeon-x64.zip",
-            sha256: "c897c13c16884129a4d89583adf8ef609d45fdc32b023b0392623ae3f5df1ddf",
-            url: "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/llama-prism-b12232-f702476-bin-win-hip-radeon-x64.zip",
-          },
-        },
-        {
-          name: "AMD ROCm math libraries (rocBLAS, hipBLAS, hipBLASLt)",
-          version: "ROCm 7, bundled in the HIP archive above",
-          license: "MIT",
-          purpose: "AMD matrix libraries and kernel data for the Windows AMD inference runtime",
-          notice:
-            "License text: licenses/rocm-LICENSE.txt. Shipped inside llama-prism-b12232-f702476-bin-win-hip-radeon-x64.zip. Needs amdhip64_7.dll from the AMD Adrenalin driver.",
-        },
-      ]
-    : [];
-}
-
-function platformIdentity(): { name: string; slug: string } {
-  return process.platform === "win32"
-    ? { name: "Windows", slug: "windows" }
-    : { name: "macOS", slug: "macos" };
-}
 
 function spdxComment(item: NoticePackage): string {
   return JSON.stringify({
@@ -194,13 +105,10 @@ function spdxPackage(item: NoticePackage, index: number) {
 export async function writePackageCompliance(
   resourcesRoot: string,
   guestManifestPath: string,
-  externalFiles: ExternalPackageFile[] = [],
 ): Promise<string> {
-  const platform = platformIdentity();
   const guest = JSON.parse(await readFile(guestManifestPath, "utf8")) as GuestManifest;
   const packageCandidates = [
     ...hostPackages.map((item) => ({ ...item, purpose: "packaged desktop runtime" })),
-    ...platformPackages(),
     ...guest.contents,
   ];
   const packages = [
@@ -225,8 +133,8 @@ export async function writePackageCompliance(
         spdxVersion: "SPDX-2.3",
         dataLicense: "CC0-1.0",
         SPDXID: "SPDXRef-DOCUMENT",
-        name: `Garden-Desk-M3-${platform.name}`,
-        documentNamespace: `https://gardendesk.ai/spdx/v1/m3-${platform.slug}`,
+        name: "Garden-Desk-macOS",
+        documentNamespace: "https://gardendesk.ai/spdx/v1/macos",
         creationInfo: { created: "2026-07-20T00:00:00Z", creators: ["Organization: Garden Desk"] },
         packages: packages.map(spdxPackage),
         relationships: packages.map((_, index) => ({
@@ -248,23 +156,8 @@ export async function writePackageCompliance(
       sha256: await hashFile(path),
     });
   }
-  for (const external of externalFiles) {
-    const metadata = await stat(external.source);
-    entries.push({
-      path: external.path,
-      byteLength: metadata.size,
-      sha256: await hashFile(external.source),
-    });
-  }
   for (const entry of entries) entry.path = entry.path.split(sep).join("/");
   entries.sort((left, right) => left.path.localeCompare(right.path));
-  const paths = new Set<string>();
-  for (const entry of entries) {
-    if (paths.has(entry.path)) {
-      throw new Error(`Packaged resource manifest contains duplicate ${entry.path}.`);
-    }
-    paths.add(entry.path);
-  }
   const manifest = join(resourcesRoot, "resource-manifest.json");
   await writeFile(manifest, `${JSON.stringify({ schemaVersion: 1, files: entries }, null, 2)}\n`);
   return await hashFile(manifest);

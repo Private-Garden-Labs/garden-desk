@@ -2,7 +2,6 @@
 import { rename, unlink, writeFile } from "node:fs/promises";
 import { createGardenDeskCore, type GardenDeskCoreOptions } from "../compose.js";
 import { runDebugSessionMode } from "../diagnostics/process.js";
-import { initializeEmptyModelStore } from "../runtime/models.js";
 import { monitorParent, openWithWorkspaceRetry } from "./lifecycle.js";
 import { startDaemon } from "./server.js";
 
@@ -28,17 +27,14 @@ function parentPidArgument(args: string[]): number | undefined {
 interface LaunchOptions {
   agentHelperPath: string | undefined;
   agentImageRoot: string | undefined;
-  inferenceHelperPath: string | undefined;
   inferenceRuntimePath: string | undefined;
   migrationDirectory: string | undefined;
   modelStoreDir: string;
-  packagedModelStore: boolean;
   parentPid: number | undefined;
   promptDirectory: string | undefined;
   profile: "auto" | "local16";
   readyFile: string | undefined;
   sessionsOnly: boolean;
-  windowsPipeGuardPath: string | undefined;
   workerEntryPath: string | undefined;
   workspaceDir: string;
 }
@@ -54,17 +50,14 @@ function launchOptions(args: string[]): LaunchOptions {
   return {
     agentHelperPath: argument(args, "--agent-helper", false),
     agentImageRoot: argument(args, "--agent-image-root", false),
-    inferenceHelperPath: argument(args, "--inference-helper", false),
     inferenceRuntimePath: argument(args, "--inference-runtime", false),
     migrationDirectory: argument(args, "--migration-directory", false),
     modelStoreDir,
-    packagedModelStore: args.includes("--packaged-model-store"),
     parentPid: parentPidArgument(args),
     promptDirectory: argument(args, "--prompt-directory", false),
     profile,
     readyFile: argument(args, "--ready-file", false),
     sessionsOnly: args.includes("--sessions-only"),
-    windowsPipeGuardPath: argument(args, "--windows-pipe-guard", false),
     workerEntryPath: argument(args, "--worker-entry", false),
     workspaceDir,
   };
@@ -85,9 +78,6 @@ function coreOptions(options: LaunchOptions): GardenDeskCoreOptions {
   if (options.inferenceRuntimePath !== undefined) {
     configured.inferenceRuntimePath = options.inferenceRuntimePath;
   }
-  if (options.inferenceHelperPath !== undefined) {
-    configured.inferenceHelperPath = options.inferenceHelperPath;
-  }
   if (options.agentHelperPath !== undefined) configured.agentHelperPath = options.agentHelperPath;
   if (options.agentImageRoot !== undefined) configured.agentImageRoot = options.agentImageRoot;
   return configured;
@@ -102,13 +92,8 @@ function openCore(options: LaunchOptions) {
 
 async function startServer(args: string[]): Promise<void> {
   const options = launchOptions(args);
-  if (!options.packagedModelStore) await initializeEmptyModelStore(options.modelStoreDir);
   const core = await openCore(options);
-  const daemon = await startDaemon(core, options.workspaceDir, {
-    ...(options.windowsPipeGuardPath === undefined
-      ? {}
-      : { windowsPipeGuardPath: options.windowsPipeGuardPath }),
-  });
+  const daemon = await startDaemon(core, options.workspaceDir);
   let stopParentMonitor: () => void = () => undefined;
   let shutdownPromise: Promise<void> | undefined;
   function shutdown(): Promise<void> {

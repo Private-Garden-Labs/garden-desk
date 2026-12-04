@@ -1,8 +1,6 @@
 import {
   type ChatGenerationRequest,
   ChatGenerationRequestSchema,
-  fittedContextTokens,
-  INFERENCE_PROFILE,
   StructuredGenerationRequestSchema,
 } from "@gardendesk/shared";
 import { describe, expect, it } from "vitest";
@@ -51,17 +49,15 @@ it("sends the selected thinking level as the reasoning effort without a thinking
       thinking,
     });
   expect(chatBody(chat("medium"), {})).toMatchObject({
-    chat_template_kwargs: { preserve_thinking: false, reasoning_effort: "medium" },
+    preserve_thinking: false,
+    reasoning_effort: "medium",
   });
   for (const thinking of ["medium", "xhigh", "none"] as const)
     expect(Object.keys(chatBody(chat(thinking), {}))).not.toContain("thinking_budget_tokens");
-  expect(chatBody(chat("none"), {}).chat_template_kwargs).toEqual({
-    preserve_thinking: false,
-    enable_thinking: false,
-  });
+  expect(chatBody(chat("none"), {}).reasoning_effort).toBe("none");
 });
 
-it("uses the model card sampling values and the reasoning guardrail", () => {
+it("uses the model card sampling values", () => {
   const chat = (thinking: ChatGenerationRequest["thinking"]) =>
     ChatGenerationRequestSchema.parse({
       ...request,
@@ -80,7 +76,6 @@ it("uses the model card sampling values and the reasoning guardrail", () => {
     top_k: 20,
     min_p: 0,
     presence_penalty: 0,
-    repeat_penalty: 1,
   });
   expect(chatBody(chat("none"), {})).toMatchObject({
     temperature: 0.7,
@@ -89,49 +84,22 @@ it("uses the model card sampling values and the reasoning guardrail", () => {
   });
   const structured = StructuredGenerationRequestSchema.parse({ ...request, contextSize: "auto" });
   expect(chatBody(structured, {}).temperature).toBe(0);
-  const args = serverArguments({
-    backend: "metal",
-    modelPath: "model.gguf",
-    contextTokens: 32768,
-    speculation: "none",
-  });
-  expect(args[args.indexOf("--reasoning-budget") + 1]).toBe("32768");
 });
 
-it("uses the Metal buffer name accepted by the pinned server", () => {
-  const args = serverArguments({
-    backend: "metal",
+it("applies the two saved memory settings independently", () => {
+  const input = {
     modelPath: "model.gguf",
     contextTokens: 32768,
-    speculation: "none",
-  });
-  expect(args[args.indexOf("--override-tensor") + 1]).toBe(".*=MTL0");
-});
-
-it("uses the FP16 context cache on every backend", () => {
-  const args = serverArguments({
-    backend: "metal",
-    modelPath: "model.gguf",
-    contextTokens: 32768,
-    speculation: "none",
-  });
-  expect(args[args.indexOf("--cache-type-k") + 1]).toBe("f16");
-  expect(args[args.indexOf("--cache-type-v") + 1]).toBe("f16");
-});
-
-it("fits the context to the memory budget between the minimum and the product maximum", () => {
-  const fit = {
-    backend: "cuda",
-    memoryBudgetBytes: 16 * 1024 ** 3,
-    modelByteLength: 7_253_354_848,
-  } as const;
-  const floor = INFERENCE_PROFILE.minimumGpuMemoryBytes;
-  expect(fittedContextTokens(fit)).toBe(131_072);
-  expect(fittedContextTokens({ ...fit, memoryBudgetBytes: 10 * 1024 ** 3 })).toBe(32_768);
-  expect(fittedContextTokens({ ...fit, memoryBudgetBytes: floor })).toBe(32_768);
-  expect(fittedContextTokens({ ...fit, memoryBudgetBytes: floor - 1 })).toBeUndefined();
-  expect(fittedContextTokens({ ...fit, backend: "metal" })).toBe(122_880);
-  expect(fittedContextTokens({ ...fit, backend: "metal", memoryBudgetBytes: 10 * 1024 ** 3 })).toBe(
-    32_768,
-  );
+    memoryBudgetBytes: 36 * 1024 ** 3,
+  };
+  for (const [placement, experts, table] of [
+    [undefined, "off", "256M"],
+    [{ expertsInRam: false, ngramOnSsd: true }, "auto", "256M"],
+    [{ expertsInRam: true, ngramOnSsd: false }, "off", "off"],
+    [{ expertsInRam: false, ngramOnSsd: false }, "auto", "off"],
+  ] as const) {
+    const args = serverArguments(placement ? { ...input, placement } : input);
+    expect(args[args.indexOf("--expert-memory") + 1]).toBe(experts);
+    expect(args[args.indexOf("--ple-memory") + 1]).toBe(table);
+  }
 });

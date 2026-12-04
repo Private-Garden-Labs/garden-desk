@@ -5,8 +5,7 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  cleanModelCopies,
-  cleanupDevelopmentModelOutput,
+  completePackageBuild,
   packageBuildTarget,
   preparePackageBuild,
   rollbackPackageBuild,
@@ -38,19 +37,21 @@ function pathVariable(): string {
 }
 
 function cargoDirectory(currentPath: string): string {
-  const executable = process.platform === "win32" ? "cargo.exe" : "cargo";
   const candidates = [
     ...(process.env.CARGO_HOME === undefined ? [] : [join(process.env.CARGO_HOME, "bin")]),
     join(homedir(), ".cargo", "bin"),
     ...currentPath.split(delimiter),
   ];
-  const directory = candidates.find((candidate) => existsSync(join(candidate, executable)));
+  const directory = candidates.find((candidate) => existsSync(join(candidate, "cargo")));
   if (directory === undefined) {
     throw new Error("Cargo was not found in PATH, CARGO_HOME/bin, or ~/.cargo/bin.");
   }
   return directory;
 }
 
+if (process.platform !== "darwin" || process.arch !== "arm64") {
+  throw new Error("Garden Desk requires Apple silicon and macOS 26.4 or later.");
+}
 const pathName = pathVariable();
 const currentPath = process.env[pathName] ?? "";
 const rustBin = cargoDirectory(currentPath);
@@ -73,21 +74,11 @@ if (tauriArguments[0] === "dev") {
   if (preparation.error !== undefined) throw preparation.error;
   if (preparation.status !== 0) throw new Error("Desktop preparation failed.");
 }
-if (tauriArguments[0] === "dev" || tauriArguments[0] === "build") {
-  tauriArguments.push("--config", join(desktopRoot, "src-tauri", "tauri.package-model.conf.json"));
-}
 if (tauriArguments[0] === "build" && process.env.APPLE_SIGNING_IDENTITY !== undefined) {
   tauriArguments.push(
     "--config",
     JSON.stringify({ bundle: { macOS: { signingIdentity: process.env.APPLE_SIGNING_IDENTITY } } }),
   );
-}
-if (
-  process.platform === "win32" &&
-  tauriArguments[0] === "dev" &&
-  !tauriArguments.includes("--no-watch")
-) {
-  tauriArguments.push("--no-watch");
 }
 const packageTarget = packageBuildTarget(
   desktopRoot,
@@ -101,7 +92,6 @@ const result = spawnSync(process.execPath, [tauriCli, ...tauriArguments], {
   env: environment,
   stdio: "inherit",
 });
-if (tauriArguments[0] === "dev") await cleanupDevelopmentModelOutput(desktopRoot);
 if (result.error !== undefined) {
   if (packageTarget !== undefined) {
     await rollbackPackageBuild(packageTarget, packageBackupCreated);
@@ -114,16 +104,7 @@ if (result.status !== 0) {
   }
   process.exitCode = result.status ?? 1;
 } else if (packageTarget !== undefined) {
-  try {
-    if (process.platform === "win32") {
-      const { stageWindowsApplication } = await import("./stage-windows-application.js");
-      await stageWindowsApplication();
-    }
-    await cleanModelCopies(packageTarget);
-  } catch (error) {
-    await rollbackPackageBuild(packageTarget, packageBackupCreated);
-    throw error;
-  }
+  await completePackageBuild(packageTarget);
   if (
     process.platform === "darwin" &&
     packageTarget.profile === "release" &&

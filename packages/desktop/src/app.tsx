@@ -18,7 +18,6 @@ import { ErrorBanner } from "./components/error-banner.js";
 import { GuidedExamples } from "./components/guided-examples.js";
 import { LawReader } from "./components/law-reader.js";
 import { LawsPage } from "./components/laws-page.js";
-import { SecureWorkspaceBanner } from "./components/secure-workspace-banner.js";
 import { SkillsPage } from "./components/skills-page.js";
 import { SpecialistView } from "./components/specialist-view.js";
 import { TechnicalDetails } from "./components/technical-details.js";
@@ -28,9 +27,7 @@ import { initialModelStatus, unloadModel, useModelRefresh } from "./desktop-mode
 import { useDraftPersistence } from "./draft-persistence.js";
 import { t, useLocale } from "./i18n/index.js";
 import { useLaws } from "./laws.js";
-import { desktopPlatform } from "./platform.js";
 import { cancelRun } from "./run-polling.js";
-import { secureWorkspaceAllowsTasks } from "./secure-workspace.js";
 import { activeFolder } from "./session-state.js";
 import { useSidePanel } from "./side-panel.js";
 import { useSkills } from "./skills.js";
@@ -40,7 +37,6 @@ import { selectStep } from "./step-selection.js";
 import { agentSteps, desktopThinking } from "./steps.js";
 import { useChildRun } from "./use-child-run.js";
 import { useFolderFiles } from "./use-folder-files.js";
-import { useSecureWorkspace } from "./use-secure-workspace.js";
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: single desktop composition boundary.
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: single desktop composition boundary.
 export function App({ api, capabilities }: { api: DesktopApi; capabilities: DesktopCapabilities }) {
@@ -65,7 +61,6 @@ export function App({ api, capabilities }: { api: DesktopApi; capabilities: Desk
   const [model, setModel] = useState(initialModelStatus);
   const [appVersion, setAppVersion] = useState<string>();
   const [thinking, setThinking] = useState<ThinkingLevel>(DEFAULT_THINKING_LEVEL);
-  const secureWorkspace = useSecureWorkspace(api, setConfirmation, setDesktopError);
   useDesktopBootstrap({ api, dispatch, setAppVersion, setError: setDesktopError, setModel });
   const nativeUnavailable = capabilities.nativeActions
     ? undefined
@@ -78,7 +73,6 @@ export function App({ api, capabilities }: { api: DesktopApi; capabilities: Desk
   useModelRefresh(api, state.loaded, running || model.state === "busy", setModel);
   const sessionLoading = state.pendingSessionId !== undefined;
   const desktopReady = state.loaded && !sessionLoading;
-  const tasksAllowed = secureWorkspaceAllowsTasks(secureWorkspace.status);
   const draftPersistence = useDraftPersistence(api, setDesktopError);
   const skills = useSkills(api, skillsOpen);
   const laws = useLaws(api, settingsPage === "laws");
@@ -102,10 +96,6 @@ export function App({ api, capabilities }: { api: DesktopApi; capabilities: Desk
     draftPersistence.schedule(state.activeSessionId, draft);
   };
   const runTask = (text: string) => {
-    if (!tasksAllowed) {
-      setDesktopError(t("error.setupBeforeTask"));
-      return;
-    }
     draftPersistence.cancel();
     void send({
       api,
@@ -147,7 +137,6 @@ export function App({ api, capabilities }: { api: DesktopApi; capabilities: Desk
     <div
       className="app-shell"
       data-appearance={appearance.preference}
-      data-platform={desktopPlatform(navigator.userAgent)}
       data-theme={appearance.resolved}
     >
       <AppSidebar
@@ -191,13 +180,8 @@ export function App({ api, capabilities }: { api: DesktopApi; capabilities: Desk
             state={state}
             technicalDetailsOpen={technicalDetailsOpen}
           />
-          <SecureWorkspaceBanner
-            busy={secureWorkspace.busy}
-            onSetup={secureWorkspace.showSetup}
-            status={secureWorkspace.status}
-          />
           <GuidedExamples
-            disabled={!desktopReady || running || !tasksAllowed}
+            disabled={!desktopReady || running}
             examples={capabilities.guidedExamples ?? []}
             onRun={runTask}
           />
@@ -252,7 +236,7 @@ export function App({ api, capabilities }: { api: DesktopApi; capabilities: Desk
             api={api}
             childOpen={childOpen}
             onBack={closeChild}
-            disabled={!desktopReady || model.state === "unsupported" || !tasksAllowed}
+            disabled={!desktopReady || model.state === "unsupported"}
             dispatch={dispatch}
             dropIntent={dropIntent}
             laws={laws}
@@ -277,6 +261,7 @@ export function App({ api, capabilities }: { api: DesktopApi; capabilities: Desk
         key={`${childOpen ? selectedChild.id : (state.activeSessionId ?? `new:${state.newSessionFolderId ?? "global"}`)}:${technicalDetailsOpen ? "open" : "closed"}`}
         api={api}
         model={model}
+        setModel={setModel}
         nativeActionMessage={nativeUnavailable}
         onClose={() => setTechnicalDetailsOpen(false)}
         open={technicalDetailsOpen && settingsPage === undefined}

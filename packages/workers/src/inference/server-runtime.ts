@@ -1,137 +1,124 @@
+import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { INFERENCE_PROFILE } from "@gardendesk/shared";
+import {
+  DEFAULT_MODEL_PLACEMENT,
+  INFERENCE_PROFILE,
+  type ModelPlacement,
+} from "@gardendesk/shared";
 import type { NativeWorkerHandle, NativeWorkerLauncher } from "../native/launcher.js";
 import { ServerError, serverFailure, serverRequest } from "./server-http.js";
-import { observeServerMemory, type ServerAllocations } from "./server-memory.js";
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: keep the fixed runtime arguments together.
-export function serverArguments(input: {
-  backend: "metal" | "cuda" | "hip";
+export interface SplashLaunch {
   modelPath: string;
-  contextTokens: number;
-  embedding?: boolean;
-  projectorPath?: string;
-  speculation: "none" | "ngram-mod";
-}): string[] {
-  const device = { metal: "MTL0", cuda: "CUDA0", hip: "ROCm0" }[input.backend];
+  memoryBudgetBytes: number;
+  contextTokens: number | "auto";
+  placement?: ModelPlacement;
+}
+
+export function serverArguments(input: SplashLaunch): string[] {
+  const placement = input.placement ?? DEFAULT_MODEL_PLACEMENT;
   return [
     "--model",
-    input.modelPath,
-    "--offline",
-    "--no-ui",
-    "--no-ui-mcp-proxy",
-    "--jinja",
-    "--fit",
-    "off",
-    ...(input.embedding
-      ? ["--device", "none", "--gpu-layers", "0"]
-      : [
-          "--gpu-layers",
-          "all",
-          "--override-tensor",
-          `.*=${device}`,
-          "--split-mode",
-          "none",
-          "--main-gpu",
-          "0",
-        ]),
-    "--flash-attn",
-    "on",
-    "--ctx-size",
-    String(input.contextTokens),
-    "--parallel",
+    INFERENCE_PROFILE.serverModel,
+    "--expert-memory",
+    placement.expertsInRam ? "off" : "auto",
+    "--ple-memory",
+    placement.ngramOnSsd ? "256M" : "off",
+    "--max-memory",
+    String(input.memoryBudgetBytes),
+    ...(input.contextTokens === "auto" ? [] : ["--max-context", String(input.contextTokens)]),
+    "--max-concurrent-requests",
     "1",
-    "--no-context-shift",
-    "--slots",
-    "--batch-size",
-    String(input.embedding ? input.contextTokens : 512),
-    "--ubatch-size",
-    String(input.embedding ? input.contextTokens : 256),
-    "--cache-type-k",
-    "f16",
-    "--cache-type-v",
-    "f16",
-    "--ctx-checkpoints",
-    "2",
-    "--checkpoint-min-step",
-    "0",
-    "--cache-ram",
-    "0",
-    "--log-verbosity",
-    "4",
-    "--spec-type",
-    input.speculation,
-    ...(input.embedding
-      ? ["--embedding", "--pooling", "last"]
-      : ["--reasoning-budget", String(INFERENCE_PROFILE.reasoningBudgetTokens)]),
-    ...(input.projectorPath === undefined
-      ? []
-      : [
-          "--mmproj",
-          input.projectorPath,
-          "--image-max-tokens",
-          String(INFERENCE_PROFILE.imageTokens),
-        ]),
+    "--no-webui",
   ];
+}
+
+interface SplashStatus {
+  ready: boolean;
+  maximum_context_tokens: number;
+  memory_actual: { allocated_bytes: number };
+}
+
+async function readStatus(handle: NativeWorkerHandle, signal: AbortSignal) {
+  const status = (await serverRequest(handle, "/status", undefined, { signal })) as SplashStatus;
+  if (
+    !status.ready ||
+    !Number.isSafeInteger(status.maximum_context_tokens) ||
+    status.maximum_context_tokens < 1 ||
+    !Number.isSafeInteger(status.memory_actual?.allocated_bytes)
+  )
+    throw new ServerError("malformed_worker_message");
+  return {
+    gpuMemoryBytes: status.memory_actual.allocated_bytes,
+    contextSizeTokens: Math.min(
+      INFERENCE_PROFILE.maximumContextTokens,
+      status.maximum_context_tokens,
+    ),
+  };
 }
 
 export async function startServer(
   launcher: NativeWorkerLauncher,
   entryPath: string,
-  input: {
-    modelPath: string;
-    memoryBudgetBytes: number;
-    contextTokens: number;
-    embedding?: boolean;
-    projectorPath?: string;
-    speculation: "none" | "ngram-mod";
-  },
+  input: SplashLaunch,
   signal: AbortSignal,
-): Promise<NativeWorkerHandle & { memory(): ServerAllocations }> {
+) {
+  const target = resolve(input.modelPath);
+  const bundle = dirname(dirname(target));
   const handle = await launcher.launch({
     workerEntryPath: entryPath,
     memoryBudgetBytes: input.memoryBudgetBytes,
+    modelPath: target,
     readPaths: [
-      input.modelPath,
-      ...(input.projectorPath === undefined ? [] : [input.projectorPath]),
+      target,
+      target.replace("-00001-of-00002.gguf", "-00002-of-00002.gguf"),
+      join(bundle, "draft", "config.json"),
+      join(bundle, "draft", "model.safetensors"),
+      join(bundle, "vision", "mmproj.gguf"),
     ],
-    serverArguments: serverArguments({ ...input, backend: launcher.gpu?.backend ?? "metal" }),
+    serverArguments: serverArguments(input),
   });
-  const memory = observeServerMemory(handle);
-  let ready = false;
-  let stopped = false;
-  let failure = new ServerError("worker_crash");
-  let pending = "";
-  const output = (chunk: Buffer) => {
-    pending = (pending + chunk.toString()).slice(-65_536);
-    ready ||= pending.includes("listening on unix://");
-    failure = serverFailure(pending);
-    if (ready) pending = "";
+  return waitForServer(handle, signal);
+}
+
+async function waitForServer(handle: NativeWorkerHandle, signal: AbortSignal) {
+  let stopped = handle.process.exitCode != null;
+  let output = "";
+  const record = (chunk: Buffer) => {
+    output = (output + chunk.toString()).slice(-8192);
   };
-  handle.process.stdout.on("data", output);
-  handle.process.stderr.on("data", output);
-  handle.process.once("error", () => {
+  const stop = () => {
     stopped = true;
-  });
-  handle.process.once("close", () => {
-    stopped = true;
-  });
+  };
+  handle.process.stderr.on("data", record);
+  handle.process.stdout.on("data", record);
+  handle.process.once("error", stop);
+  handle.process.once("close", stop);
   try {
-    while (!ready) {
+    while (true) {
       signal.throwIfAborted();
-      if (stopped) throw failure;
-      await delay(25, undefined, { signal });
+      if (stopped) throw serverFailure(output);
+      try {
+        const memory = await readStatus(handle, signal);
+        return Object.assign(handle, {
+          memory: () => memory,
+          readMemory: (current: AbortSignal) => readStatus(handle, current),
+        });
+      } catch (error) {
+        if (!waitingForSocket(error)) throw error;
+      }
+      await delay(100, undefined, { signal });
     }
-    await serverRequest(handle, "/health", undefined, { signal });
-    return Object.assign(handle, { memory });
   } catch (error) {
     await handle.dispose();
     throw error;
   } finally {
-    pending = "";
-    handle.process.stdout.off("data", output);
-    handle.process.stderr.off("data", output);
-    handle.process.stdout.resume();
-    handle.process.stderr.resume();
+    handle.process.stdout.off("data", record).resume();
+    handle.process.stderr.off("data", record).resume();
   }
+}
+
+function waitingForSocket(error: unknown) {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === "ENOENT" || code === "ECONNREFUSED";
 }

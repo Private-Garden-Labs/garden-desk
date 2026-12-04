@@ -1,11 +1,9 @@
-import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { chmod, lstat, mkdir, unlink } from "node:fs/promises";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
 import { join, resolve } from "node:path";
 import type { GardenDeskCore } from "../facade.js";
 import { dispatchRpc } from "./methods.js";
-import { startWindowsPipeGuard } from "./windows-guard.js";
 
 const MAX_REQUEST_BYTES = 1024 * 1024;
 
@@ -14,16 +12,8 @@ export interface GardenDeskDaemon {
   close(): Promise<void>;
 }
 
-export interface DaemonOptions {
-  windowsPipeGuardPath?: string;
-}
-
 export function daemonEndpoint(workspaceDir: string): string {
   const workspaceRoot = realpathSync.native(resolve(workspaceDir));
-  if (process.platform === "win32") {
-    const name = createHash("sha256").update(workspaceRoot).digest("hex").slice(0, 32);
-    return `\\\\.\\pipe\\garden-desk-cored-${name}`;
-  }
   return join(workspaceRoot, ".garden-desk", "core.sock");
 }
 
@@ -70,20 +60,6 @@ async function secureEndpointDirectory(path: string): Promise<void> {
   await chmod(path, 0o700);
 }
 
-async function respond(core: GardenDeskCore, request: Buffer): Promise<Buffer> {
-  if (request.byteLength > MAX_REQUEST_BYTES) return Buffer.alloc(0);
-  const newline = request.indexOf("\n");
-  if (newline === -1) return Buffer.alloc(0);
-  let input: unknown;
-  try {
-    input = JSON.parse(request.subarray(0, newline).toString("utf8"));
-  } catch {
-    input = undefined;
-  }
-  const response = await dispatchRpc(core, input);
-  return Buffer.from(`${JSON.stringify(response)}\n`);
-}
-
 function serveSocket(core: GardenDeskCore, socket: Socket): void {
   let pending = "";
   socket.setEncoding("utf8");
@@ -123,18 +99,8 @@ function closeServer(server: Server): Promise<void> {
 export async function startDaemon(
   core: GardenDeskCore,
   workspaceDir: string,
-  options: DaemonOptions = {},
 ): Promise<GardenDeskDaemon> {
   const endpoint = daemonEndpoint(workspaceDir);
-  if (process.platform === "win32") {
-    const guard = await startWindowsPipeGuard(
-      endpoint,
-      MAX_REQUEST_BYTES,
-      (request) => respond(core, request),
-      options.windowsPipeGuardPath,
-    );
-    return { endpoint, close: () => guard.close() };
-  }
   await secureEndpointDirectory(join(resolve(workspaceDir), ".garden-desk"));
   await removeStaleSocket(endpoint);
   const server = createServer((socket) => serveSocket(core, socket));

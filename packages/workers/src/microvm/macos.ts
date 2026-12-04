@@ -231,7 +231,7 @@ export class MacOsMicroVmLauncher implements MicroVmLauncher, CodeAgentLauncher 
     temporaryRoot: string,
     signal: AbortSignal,
   ): Promise<CodeAgentSession> {
-    await emitDiagnostic(request.observer, "macos", "staging");
+    await emitDiagnostic(request.observer, "staging");
     const inputs = await stagePackedAgentInputs(
       request.readonlyInputs,
       temporaryRoot,
@@ -245,7 +245,7 @@ export class MacOsMicroVmLauncher implements MicroVmLauncher, CodeAgentLauncher 
       request,
       source: request.sourceFolder,
     });
-    await emitDiagnostic(request.observer, "macos", "vm_start");
+    await emitDiagnostic(request.observer, "vm_start");
     const transport = new AgentHelperTransport(
       spawn(this.helperPath, args, { stdio: ["pipe", "pipe", "pipe"] }),
     );
@@ -261,18 +261,17 @@ export class MacOsMicroVmLauncher implements MicroVmLauncher, CodeAgentLauncher 
         store,
         signal,
       });
-      await emitDiagnostic(request.observer, "macos", "guest_connection");
+      await emitDiagnostic(request.observer, "guest_connection");
       return new FramedAgentSession({
         sessionId: request.sessionId,
         limits,
         transport,
         store,
         temporaryRoot,
-        lifecyclePlatform: "macos",
         ...(request.observer === undefined ? {} : { lifecycleObserver: request.observer }),
       });
     } catch (error) {
-      await emitDiagnostic(request.observer, "macos", "platform_error", error);
+      await emitDiagnostic(request.observer, "platform_error", error);
       await transport.close().catch(() => undefined);
       throw error;
     }

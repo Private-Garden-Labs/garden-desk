@@ -21,7 +21,6 @@ export type {
   ResolvedAgentSessionExecution,
 } from "./microvm/launcher.js";
 export { MacOsMicroVmLauncher } from "./microvm/macos.js";
-export { WindowsMicroVmLauncher } from "./microvm/windows.js";
 export type {
   NativeWorkerHandle,
   NativeWorkerLauncher,
@@ -29,14 +28,5 @@ export type {
 } from "./native/launcher.js";
 export { NativeWorkerLaunchError } from "./native/launcher.js";
 export { MacOsNativeWorkerLauncher } from "./native/macos.js";
-export {
-  type WindowsGpuLaunch,
-  WindowsNativeWorkerLauncher,
-  windowsNativeWorkerEntryPath,
-} from "./native/windows.js";
-export {
-  createWindowsInferenceRuntime,
-  type NeutralInferenceHardwareProfile,
-} from "./native/windows-runtime.js";
 export type { VisionExecution } from "./vision/client.js";
-export { LlamaVisionClient } from "./vision/client.js";
+export { SplashVisionClient } from "./vision/client.js";

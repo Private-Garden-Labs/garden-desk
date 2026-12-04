@@ -13,14 +13,13 @@ export * from "./inference-profile.js";
 export * from "./jobs.js";
 export * from "./laws.js";
 export {
-  type InstalledModelIdentity,
-  InstalledModelIdentitySchema,
-  type InstalledModelStore,
-  InstalledModelStoreSchema,
+  DEFAULT_MODEL_PLACEMENT,
   type ModelAsset,
   ModelAssetSchema,
   type ModelManifest,
   ModelManifestSchema,
+  type ModelPlacement,
+  ModelPlacementSchema,
   type ModelRedistributionStatus,
   ModelRedistributionStatusSchema,
   type ModelRuntimeStatus,

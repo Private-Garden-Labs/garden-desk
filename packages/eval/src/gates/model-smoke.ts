@@ -1,10 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { JobIdSchema } from "@gardendesk/shared";
-import {
-  createWindowsInferenceRuntime,
-  InferenceWorkerClient,
-  MacOsNativeWorkerLauncher,
-} from "@gardendesk/workers";
+import { InferenceWorkerClient, MacOsNativeWorkerLauncher } from "@gardendesk/workers";
 import { readCanonicalModelManifest, verifyModelFile } from "../models.js";
 
 const index = process.argv.indexOf("--model");
@@ -16,11 +12,7 @@ const asset = (await readCanonicalModelManifest()).models.find(
 );
 if (asset === undefined) throw new Error("Canonical embedding asset is missing.");
 await verifyModelFile(asset, path);
-const windows = process.platform === "win32" ? await createWindowsInferenceRuntime({}) : undefined;
-const client = new InferenceWorkerClient(
-  windows?.workerLauncher ?? new MacOsNativeWorkerLauncher(),
-  "",
-);
+const client = new InferenceWorkerClient(new MacOsNativeWorkerLauncher(), "");
 try {
   const result = await client.execute({
     request: {

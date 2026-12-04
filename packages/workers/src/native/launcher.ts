@@ -18,12 +18,11 @@ export interface NativeWorkerHandle {
 export interface NativeWorkerLauncher {
   readonly gpu?:
     | {
-        backend: "cuda" | "hip" | "metal";
+        backend: "metal";
         memoryKind?: "dedicated" | "unified";
         detectedMemoryBytes?: number;
       }
     | undefined;
-  availableMemoryBytes?(): Promise<number | undefined>;
   launch(request: NativeWorkerLaunchRequest): Promise<NativeWorkerHandle>;
 }
 

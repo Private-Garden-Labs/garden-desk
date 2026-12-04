@@ -1,42 +1,39 @@
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AuditEventInput } from "@gardendesk/shared";
+import { type AuditEventInput, INFERENCE_PROFILE } from "@gardendesk/shared";
 import { FakeInferenceWorker } from "@gardendesk/workers";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { WorkspaceScope } from "../workspace/scope.js";
 import type { InferencePort } from "./inference.js";
+import { ModelPlacementSettings } from "./model-placement.js";
 import { ModelResolver } from "./models.js";
 import { ResourceScheduler } from "./scheduler.js";
 import { InferenceSupervisor } from "./supervisor.js";
+
+vi.mock("../../../../assets/models.json", async (importOriginal) => {
+  const { default: catalog } = await importOriginal<{
+    default: typeof import("../../../../assets/models.json");
+  }>();
+  const models = catalog.models.map((file) => ({
+    ...file,
+    byteLength: 5,
+    sha256: createHash("sha256").update("model").digest("hex"),
+  }));
+  return { default: { ...catalog, models } };
+});
 
 const roots: string[] = [];
 const GiB = 1024 * 1024 * 1024;
 async function modelResolver(): Promise<ModelResolver> {
   const root = await mkdtemp(join(tmpdir(), "garden-desk-m2-models-"));
   roots.push(root);
-  const bytes = Buffer.from("model");
-  await writeFile(join(root, "model.gguf"), bytes);
-  await writeFile(
-    join(root, "installed-models.json"),
-    JSON.stringify({
-      schemaVersion: 1,
-      models: [
-        {
-          modelId: "test-model",
-          sha256: createHash("sha256").update(bytes).digest("hex"),
-          byteLength: bytes.length,
-          runtimeBuild: "fake",
-          storeKey: "model.gguf",
-          installedAt: new Date().toISOString(),
-        },
-      ],
-    }),
-  );
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("model"));
   return ModelResolver.open(root);
 }
 const generationInput = {
-  modelId: "test-model",
+  modelId: INFERENCE_PROFILE.modelId,
   prompt: "ready",
   jsonSchema: { type: "object" },
   contextSize: 512,
@@ -59,6 +56,7 @@ function expectFailureAudit(events: AuditEventInput[], code: string) {
 }
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
@@ -71,13 +69,7 @@ describe("M2 inference orchestration", () => {
       new ResourceScheduler(12 * GiB),
       (event) => events.push(event),
     );
-    const result = await supervisor.generate({
-      modelId: "test-model",
-      prompt: "ready",
-      jsonSchema: { type: "object" },
-      contextSize: 512,
-      maxTokens: 8,
-    });
+    const result = await supervisor.generate(generationInput);
     expect(result.value).toEqual({ result: "ready" });
     expect(result.memory.budgetBytes).toBe(12 * 1024 * 1024 * 1024);
     expect(events).toMatchObject([{ type: "inference.generate", outcome: "succeeded" }]);
@@ -86,24 +78,28 @@ describe("M2 inference orchestration", () => {
   it("rejects missing and modified models", async () => {
     const resolver = await modelResolver();
     await expect(resolver.resolve("missing")).rejects.toThrow("missing_model");
-    const root = roots.at(-1);
-    if (root === undefined) throw new Error("Missing test root.");
-    await writeFile(join(root, "model.gguf"), "changed");
-    await expect(resolver.resolve("test-model")).rejects.toThrow("model_integrity_failed");
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("wrong"));
+    await expect(resolver.resolve(INFERENCE_PROFILE.modelId)).rejects.toThrow(
+      "model_integrity_failed",
+    );
   });
 
-  it("keeps verified staged bytes stable when the store entry is replaced", async () => {
+  it("reuses the verified model files after restart without a network request", async () => {
     const resolver = await modelResolver();
+    const staged = await resolver.resolve(INFERENCE_PROFILE.modelId);
+    expect(fetch).toHaveBeenCalledTimes(5);
+    expect((await lstat(staged.path)).mode & 0o777).toBe(0o400);
+    await staged.dispose();
+    vi.mocked(fetch).mockImplementation(() => {
+      throw new Error("offline");
+    });
     const root = roots.at(-1);
-    if (root === undefined) throw new Error("Missing test root.");
-    const staged = await resolver.resolve("test-model");
-    try {
-      await rename(join(root, "model.gguf"), join(root, "original.gguf"));
-      await writeFile(join(root, "model.gguf"), "replacement");
-      expect(await readFile(staged.path)).toEqual(Buffer.from("model"));
-    } finally {
-      await staged.dispose();
-    }
+    if (!root) throw new Error("Missing test root.");
+    const reopened = await ModelResolver.open(root);
+    const cached = await reopened.resolve(INFERENCE_PROFILE.modelId);
+    expect(cached.path).toBe(staged.path);
+    expect(await readFile(cached.path, "utf8")).toBe("model");
+    expect(fetch).toHaveBeenCalledTimes(5);
   });
 
   it("keeps the CPU encoder beside the full generation reservation", () => {
@@ -113,6 +109,26 @@ describe("M2 inference orchestration", () => {
     expect(() => scheduler.reserve("generate")).toThrow("inference_memory_budget_exceeded");
     lease.release();
   });
+});
+
+it("saves each placement setting and compares it with the resident model", async () => {
+  const root = await mkdtemp(join(tmpdir(), "garden-desk-placement-"));
+  roots.push(root);
+  await mkdir(join(root, ".garden-desk"));
+  const scope = await WorkspaceScope.create(root);
+  const placement = await ModelPlacementSettings.open(scope);
+  const resident = placement.get();
+  expect(resident).toEqual({ expertsInRam: true, ngramOnSsd: true });
+  await Promise.all([placement.set("expertsInRam", false), placement.set("ngramOnSsd", false)]);
+  await placement.set("ngramOnSsd", true);
+  const saved = await ModelPlacementSettings.open(scope);
+  expect(saved.status(resident)).toEqual({
+    expertsInRam: false,
+    ngramOnSsd: true,
+    restartRequired: true,
+  });
+  expect(saved.status(undefined).restartRequired).toBe(false);
+  expect(saved.status(saved.get()).restartRequired).toBe(false);
 });
 
 describe("M3 model residency", () => {
@@ -156,10 +172,10 @@ describe("M3 model residency", () => {
 });
 
 describe("M2 model staging cancellation", () => {
-  it("cancels before copying and hashing completes", async () => {
+  it("cancels before model installation completes", async () => {
     const resolver = await modelResolver();
     const controller = new AbortController();
-    const pending = resolver.resolve("test-model", controller.signal);
+    const pending = resolver.resolve(INFERENCE_PROFILE.modelId, controller.signal);
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   });

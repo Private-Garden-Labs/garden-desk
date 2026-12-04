@@ -5,41 +5,35 @@ const GiB = 1024 * 1024 * 1024;
 
 describe("automatic inference hardware policy", () => {
   it.each([
-    [48, 16],
-    [32, 16],
-    [24, 16],
-    [16, 10],
+    [48, 36],
+    [32, 24],
+    [24, 18],
   ])("uses a %d GiB Mac with a %d GiB model and context budget", (memory, budget) => {
-    expect(resolveInferenceHardwarePolicy("auto", "darwin", memory * GiB)).toEqual({
+    expect(resolveInferenceHardwarePolicy("auto", "darwin", memory * GiB, "Apple M3")).toEqual({
       supported: true,
       memoryBudgetBytes: budget * GiB,
     });
   });
 
   it("rejects an 8 GiB Mac before inference starts", () => {
-    expect(resolveInferenceHardwarePolicy("auto", "darwin", 8 * GiB)).toEqual({
+    expect(resolveInferenceHardwarePolicy("auto", "darwin", 8 * GiB, "Apple M3")).toEqual({
       supported: false,
-      message: "Garden Desk requires a Mac with at least 16 GB of memory.",
+      message: "Garden Desk requires a Mac with at least 24 GB of memory.",
     });
   });
 
-  it("uses system memory only as the Windows worker process bound", () => {
-    expect(resolveInferenceHardwarePolicy("auto", "win32", 64 * GiB)).toEqual({
-      supported: true,
-      memoryBudgetBytes: 16 * GiB,
-    });
+  it("rejects Windows before inference starts", () => {
+    expect(resolveInferenceHardwarePolicy("auto", "win32", 64 * GiB).supported).toBe(false);
   });
 
   it("checks hardware before an explicit profile", () => {
-    expect(resolveInferenceHardwarePolicy("local16", "darwin", 48 * GiB)).toEqual({
+    expect(resolveInferenceHardwarePolicy("local16", "darwin", 48 * GiB, "Apple M3")).toEqual({
       supported: true,
-      memoryBudgetBytes: 16 * GiB,
+      memoryBudgetBytes: 36 * GiB,
     });
-    expect(resolveInferenceHardwarePolicy("local16", "darwin", 12 * GiB).supported).toBe(false);
-    expect(resolveInferenceHardwarePolicy("local16", "win32", 64 * GiB)).toEqual({
-      supported: true,
-      memoryBudgetBytes: 16 * GiB,
-    });
+    expect(
+      resolveInferenceHardwarePolicy("local16", "darwin", 12 * GiB, "Apple M3").supported,
+    ).toBe(false);
   });
 });
 
@@ -51,14 +45,6 @@ describe("agent VM memory policy", () => {
     [48, 16, 28],
   ])("allows %d GiB Macs %d GiB inference and %d agent VMs", (memory, inference, sessions) => {
     expect(resolveAgentSessionCapacity(inference * GiB, memory * GiB, 256)).toBe(sessions);
-  });
-
-  it.each([
-    [32, 8],
-    [64, 40],
-    [128, 104],
-  ])("reserves 20 GiB for inference on a %d GiB Windows host", (memory, sessions) => {
-    expect(resolveAgentSessionCapacity(20 * GiB, memory * GiB, 512)).toBe(sessions);
   });
 
   it("keeps concurrent guests inside the host processors", () => {

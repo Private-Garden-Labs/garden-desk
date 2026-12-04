@@ -1,16 +1,13 @@
-import { setTimeout as delay } from "node:timers/promises";
+import { dirname, join } from "node:path";
 import {
-  fittedContextTokens,
+  DEFAULT_MODEL_PLACEMENT,
   INFERENCE_PROFILE,
   type InferenceWorkerRequest,
   type InferenceWorkerResponse,
   InferenceWorkerResponseSchema,
+  type ModelPlacement,
 } from "@gardendesk/shared";
-import {
-  type NativeWorkerHandle,
-  NativeWorkerLaunchError,
-  type NativeWorkerLauncher,
-} from "../native/launcher.js";
+import { NativeWorkerLaunchError, type NativeWorkerLauncher } from "../native/launcher.js";
 import { recordDevelopmentHostFailure } from "./development-diagnostics.js";
 import { waitForDevelopmentHostRecord } from "./development-host-record-wait.js";
 import {
@@ -19,8 +16,8 @@ import {
   ResidentWorker,
 } from "./resident-worker.js";
 import { chatBody, completeChat } from "./server-chat.js";
-import { ServerError, serverRequest } from "./server-http.js";
-import { startServer } from "./server-runtime.js";
+import { ServerError } from "./server-http.js";
+import { type SplashLaunch, startServer } from "./server-runtime.js";
 
 export { type InferenceExecution, InferenceWorkerError } from "./resident-worker.js";
 
@@ -35,15 +32,9 @@ function boundedFailure(error: unknown): Error {
   if (error instanceof Error && error.message === "generation_token_limit") return error;
   return new ServerError("malformed_worker_message");
 }
-type ServerKind = "chat" | "embed";
-function serverKind(request: ModelRequest): ServerKind {
-  return request.operation === "embed" ? "embed" : "chat";
-}
 interface ResidentServer {
   handle: Awaited<ReturnType<typeof startServer>>;
-  modelPath: string;
-  contextTokens: number;
-  embedding: boolean;
+  launch: SplashLaunch & { placement: ModelPlacement };
 }
 
 function interruption(signal: AbortSignal): InferenceWorkerError {
@@ -57,45 +48,77 @@ function interruption(signal: AbortSignal): InferenceWorkerError {
   );
 }
 
-async function embedding(handle: NativeWorkerHandle, input: string, signal: AbortSignal) {
-  const value = (await serverRequest(
-    handle,
-    "/v1/embeddings",
-    { input, encoding_format: "float", truncate: false },
-    { signal },
-  )) as { data: Array<{ embedding: number[] }> };
-  const vector = value.data[0]?.embedding;
-  if (!Array.isArray(vector) || vector.some((x) => !Number.isFinite(x)))
-    throw new ServerError("malformed_worker_message");
-  const norm = Math.sqrt(vector.reduce((sum, x) => sum + x * x, 0));
-  if (norm === 0) throw new ServerError("malformed_worker_message");
-  return vector.map((x) => x / norm);
-}
-
-/** Keeps the generation server and the CPU encoder server resident side by side. */
 export class InferenceWorkerClient {
-  private readonly residents: Partial<Record<ServerKind, ResidentServer>> = {};
+  private resident: ResidentServer | undefined;
+  private encoder: { path: string; worker: ResidentWorker } | undefined;
   private busy = false;
   constructor(
     private readonly launcher: NativeWorkerLauncher,
     private readonly workerEntryPath: string,
+    private readonly getPlacement: () => ModelPlacement = () => DEFAULT_MODEL_PLACEMENT,
   ) {}
+
+  residentPlacement() {
+    return this.resident?.launch.placement;
+  }
+
+  async restart(signal = AbortSignal.timeout(300_000)): Promise<boolean> {
+    const current = this.resident;
+    if (this.busy || !current) return false;
+    this.busy = true;
+    try {
+      await this.dropServer();
+      await this.start({ ...current.launch, placement: this.getPlacement() }, signal);
+      return true;
+    } finally {
+      this.busy = false;
+    }
+  }
 
   async unload(): Promise<boolean> {
     if (this.busy) return false;
-    return await this.dropResident();
+    const loaded = this.resident !== undefined || this.encoder !== undefined;
+    await this.dropServer();
+    await this.encoder?.worker.dispose();
+    this.encoder = undefined;
+    return loaded;
   }
 
-  private async dropResident(kinds: ServerKind[] = ["chat", "embed"]): Promise<boolean> {
-    let dropped = false;
-    for (const kind of kinds) {
-      const resident = this.residents[kind];
-      delete this.residents[kind];
-      if (resident === undefined) continue;
-      await resident.handle.dispose();
-      dropped = true;
+  private async dropServer() {
+    const current = this.resident;
+    this.resident = undefined;
+    await current?.handle.dispose();
+  }
+
+  private async start(launch: ResidentServer["launch"], signal: AbortSignal) {
+    const handle = await startServer(this.launcher, this.workerEntryPath, launch, signal);
+    const resident = { launch, handle };
+    this.resident = resident;
+    handle.process.once("close", () => {
+      if (this.resident === resident) this.resident = undefined;
+      void handle.dispose();
+    });
+    return resident;
+  }
+
+  private async embed(
+    execution: InferenceExecution,
+    request: Extract<ModelRequest, { operation: "embed" }>,
+    signal: AbortSignal,
+  ) {
+    const path = execution.modelPath;
+    if (!path) throw new ServerError("invalid_argument");
+    if (this.encoder?.path !== path) {
+      await this.encoder?.worker.dispose();
+      const handle = await this.launcher.launch({
+        workerEntryPath: this.workerEntryPath,
+        modelPath: path,
+        memoryBudgetBytes: execution.memoryBudgetBytes,
+        readPaths: [path, join(dirname(path), "tokenizer.json")],
+      });
+      this.encoder = { path, worker: new ResidentWorker(handle) };
     }
-    return dropped;
+    return this.encoder.worker.execute(request, signal);
   }
 
   async execute(execution: InferenceExecution): Promise<InferenceWorkerResponse> {
@@ -109,18 +132,25 @@ export class InferenceWorkerClient {
     if (this.busy) throw new InferenceWorkerError("worker_crash", "Inference worker is busy.");
     this.busy = true;
     try {
+      if (request.operation === "embed") return await this.embed(execution, request, signal);
       const resident = await this.prepare(execution, request, signal);
       return await this.complete(execution, request, resident, signal);
     } catch (error) {
-      if (signal.aborted) {
-        await this.cancel(serverKind(request));
-        throw interruption(signal);
-      }
       const failure = boundedFailure(error);
-      if (failure.message !== "generation_token_limit") await this.dropResident();
+      await this.releaseFailed(request.operation, failure);
+      if (signal.aborted) throw interruption(signal);
       throw failure;
     } finally {
       this.busy = false;
+    }
+  }
+
+  private async releaseFailed(operation: ModelRequest["operation"], failure: Error) {
+    if (operation === "embed") {
+      await this.encoder?.worker.dispose();
+      this.encoder = undefined;
+    } else if (failure.message !== "generation_token_limit") {
+      await this.dropServer();
     }
   }
 
@@ -142,35 +172,6 @@ export class InferenceWorkerClient {
     }
   }
 
-  private async contextTokens(execution: InferenceExecution, request: ModelRequest) {
-    if (request.contextSize !== "auto") return request.contextSize;
-    if (execution.modelByteLength === undefined) return INFERENCE_PROFILE.minimumContextTokens;
-    const available = await this.launcher.availableMemoryBytes?.();
-    const fitted = fittedContextTokens({
-      backend: this.launcher.gpu?.backend ?? "metal",
-      memoryBudgetBytes:
-        available === undefined
-          ? execution.memoryBudgetBytes
-          : Math.min(execution.memoryBudgetBytes, available),
-      modelByteLength: execution.modelByteLength,
-    });
-    if (fitted === undefined) {
-      throw new ServerError(
-        "invalid_argument",
-        "This graphics memory cannot hold the model and the smallest supported context.",
-      );
-    }
-    return fitted;
-  }
-
-  private reusable(resident: ResidentServer, modelPath: string, request: ModelRequest): boolean {
-    return (
-      resident.modelPath === modelPath &&
-      resident.embedding === (request.operation === "embed") &&
-      (request.contextSize === "auto" || resident.contextTokens === request.contextSize)
-    );
-  }
-
   private async prepare(
     execution: InferenceExecution,
     request: ModelRequest,
@@ -178,24 +179,24 @@ export class InferenceWorkerClient {
   ): Promise<ResidentServer> {
     const modelPath = execution.modelPath;
     if (modelPath === undefined) throw new ServerError("invalid_argument");
-    const kind = serverKind(request);
-    const current = this.residents[kind];
-    if (current && this.reusable(current, modelPath, request)) return current;
-    await this.dropResident([kind]);
-    const embedding = kind === "embed";
-    const contextTokens = await this.contextTokens(execution, request);
-    const handle = await startServer(
-      this.launcher,
-      this.workerEntryPath,
-      {
-        modelPath,
-        contextTokens,
-        embedding,
-        memoryBudgetBytes: execution.memoryBudgetBytes,
-        speculation: embedding ? "none" : INFERENCE_PROFILE.speculation,
-      },
-      signal,
-    ).catch(async (error: unknown) => {
+    const current = this.resident;
+    if (
+      current?.launch.modelPath === modelPath &&
+      (request.contextSize === "auto" || current.launch.contextTokens === request.contextSize)
+    )
+      return current;
+    await this.dropServer();
+    try {
+      return await this.start(
+        {
+          modelPath,
+          contextTokens: request.contextSize,
+          memoryBudgetBytes: execution.memoryBudgetBytes,
+          placement: this.getPlacement(),
+        },
+        signal,
+      );
+    } catch (error) {
       if (
         signal.aborted ||
         error instanceof ServerError ||
@@ -207,13 +208,10 @@ export class InferenceWorkerClient {
           recordDevelopmentHostFailure("worker_launch", request.operation, error),
         );
       throw new InferenceWorkerError("worker_crash", "Inference worker stopped.");
-    });
-    const resident = { handle, modelPath, contextTokens, embedding };
-    this.residents[kind] = resident;
-    return resident;
+    }
   }
 
-  private memory(contextTokens: number, budgetBytes: number) {
+  private memory(budgetBytes: number) {
     const gpu = this.launcher.gpu;
     return {
       budgetBytes,
@@ -223,7 +221,6 @@ export class InferenceWorkerClient {
       ...(gpu?.detectedMemoryBytes === undefined
         ? {}
         : { detectedGpuMemoryBytes: gpu.detectedMemoryBytes }),
-      contextSizeTokens: contextTokens,
       contextLimitTokens: INFERENCE_PROFILE.maximumContextTokens,
       contextLimitReason: "certified_standard",
       sequenceCount: 1,
@@ -232,25 +229,20 @@ export class InferenceWorkerClient {
 
   private async complete(
     execution: InferenceExecution,
-    request: ModelRequest,
+    request: Exclude<ModelRequest, { operation: "embed" }>,
     resident: ResidentServer,
     signal: AbortSignal,
   ) {
-    const { handle, contextTokens } = resident;
+    const { handle } = resident;
     const base = {
       protocolVersion: 2,
       requestId: request.requestId,
       status: "ok",
       operation: request.operation,
-      memory: { ...this.memory(contextTokens, execution.memoryBudgetBytes), ...handle.memory() },
+      memory: { ...this.memory(execution.memoryBudgetBytes), ...handle.memory() },
     };
-    if (request.operation === "embed")
-      return InferenceWorkerResponseSchema.parse({
-        ...base,
-        vector: await embedding(handle, request.input, signal),
-      });
     const result = await completeChat(handle, chatBody(request, execution), signal, execution);
-    Object.assign(base.memory, handle.memory());
+    Object.assign(base.memory, await handle.readMemory(signal));
     if (request.operation === "chat")
       return InferenceWorkerResponseSchema.parse({ ...base, ...result });
     if (result.stopReason === "maxTokens") throw new Error("generation_token_limit");
@@ -259,23 +251,5 @@ export class InferenceWorkerClient {
       value: JSON.parse(result.text),
       performance: result.performance,
     });
-  }
-
-  private async cancel(kind: ServerKind): Promise<void> {
-    const handle = this.residents[kind]?.handle;
-    if (handle === undefined) return;
-    const signal = AbortSignal.timeout(1_000);
-    try {
-      while (
-        (
-          (await serverRequest(handle, "/slots", undefined, { signal })) as Array<{
-            is_processing: boolean;
-          }>
-        ).some((slot) => slot.is_processing)
-      )
-        await delay(25, undefined, { signal });
-    } catch {
-      await this.dropResident([kind]);
-    }
   }
 }

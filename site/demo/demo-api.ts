@@ -61,17 +61,6 @@ export class DemoDesktopApi implements DesktopApi {
     };
   }
 
-  async getSecureWorkspaceStatus() {
-    return { state: "ready" as const };
-  }
-
-  async configureSecureWorkspace() {
-    return {
-      outcome: "not_needed" as const,
-      status: { state: "ready" as const },
-    };
-  }
-
   async getModelStatus() {
     return {
       modelId: "public-demo",
@@ -82,6 +71,8 @@ export class DemoDesktopApi implements DesktopApi {
     };
   }
 
+  setModelPlacement = demoUnavailable;
+  restartModel = demoUnavailable;
   unloadModel = demoUnavailable;
   chooseFolder = demoUnavailable;
   classifyDroppedPaths = demoUnavailable;

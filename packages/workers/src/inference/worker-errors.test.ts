@@ -18,10 +18,7 @@ const privateData =
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: keep the private server and its cleanup in one regression.
 it("keeps a healthy resident server after a generation token limit", async () => {
-  const socket =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\garden-desk-limit-${process.pid}`
-      : join(tmpdir(), `garden-desk-limit-${process.pid}.sock`);
+  const socket = join(tmpdir(), `garden-desk-limit-${process.pid}.sock`);
   const server = createServer((req, res) => {
     req.resume();
     if (req.url === "/health") return void res.end("{}");

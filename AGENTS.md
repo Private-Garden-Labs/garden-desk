@@ -13,7 +13,7 @@ This rule applies to Codex and all other agents. It controls all later repositor
 - A general skill, completion checklist, review request, commit, push, or pull request does not increase the scope. If a later instruction conflicts with this rule, use the smaller change and smaller verification set.
 - Ask the owner before you add scope, tests, or verification beyond this rule.
 
-A real run is any command or script that loads a real model or starts a physical microVM. This includes a focused real-model reproduction, `pnpm test:m3:macos`, `pnpm test:m3:windows`, `pnpm test:gate --milestone 3`, and wrappers that start them. First use source inspection, existing evidence, and focused deterministic tests. If a real run is still necessary, state the unresolved question, why cheaper evidence cannot answer it, the exact command or workload, and the number of planned invocations. Then ask the owner. A direct owner request for that workload is approval. Approval covers only the named commands and invocation count. A retry needs new approval.
+A real run is any command or script that loads a real model or starts a physical microVM. This includes a focused real-model reproduction, `pnpm test:m3:macos`, `pnpm test:gate --milestone 3`, and wrappers that start them. First use source inspection, existing evidence, and focused deterministic tests. If a real run is still necessary, state the unresolved question, why cheaper evidence cannot answer it, the exact command or workload, and the number of planned invocations. Then ask the owner. A direct owner request for that workload is approval. Approval covers only the named commands and invocation count. A retry needs new approval.
 
 ## Current Phase
 
@@ -23,7 +23,7 @@ Community Desktop V1 is released; [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) d
 
 Tests exist for architecture boundaries, business logic, and bugs. Not for the model. Write the absolute minimum tests, we are a startup, not a financial institution.
 
-- Test policy, authority, filesystem, network, and process boundaries, recovery, audit, and business rules. Never test model behavior, prompt wording, or inference quality. The model is not tested; `pnpm test:m3:macos` and `pnpm test:m3:windows` run a few golden folder tasks with deterministic file checks before a release and need explicit owner approval.
+- Test policy, authority, filesystem, network, and process boundaries, recovery, audit, and business rules. Never test model behavior, prompt wording, or inference quality. The model is not tested; `pnpm test:m3:macos` runs a few golden folder tasks with deterministic file checks before a release and need explicit owner approval.
 - Bug fix: write one failing test that reproduces the bug, then the smallest fix. That test is the only test the fix adds.
 - Feature, refactor, docs, tooling: implement first. Default is zero new tests. Add at most one focused test per new boundary or business rule. Extend an existing test file; create a new file only when none covers the module.
 - Do not add tests for eval gates, reporting scripts, `scripts/`, CLI or desktop wiring, framework glue, or prompt assets. The bug-fix rule still applies when one of them has a bug in a stated evidence rule.
@@ -35,7 +35,7 @@ Tests exist for architecture boundaries, business logic, and bugs. Not for the m
 
 Model misbehavior is not a bug. Do not add recovery code, prompt rules, evidence gates, stress ledgers, or status entries for it. Change the tool layer only when the tool itself is wrong, for example a tool-call format the model was not trained on. When a golden task fails because of the model, record nothing and move on.
 
-Ternary Bonsai 2.5 27B is good at tool calls, code, math, conversation, and reviewing or verifying documents. It is weak at writing prose from scratch, such as stories or long documents, especially outside English. Do not build features that write long documents from scratch yet; start from an existing document, or review and verify one. Better drafting needs a larger local model or an opt-in remote model; both are owner decisions. This is product scope, not misbehavior recovery, so the primary prompt states these limits.
+Keep drafting features within the current product scope. Start from an existing document, or review and verify one.
 
 ## Minimum Implementation Rule
 
@@ -52,10 +52,7 @@ Every commit is authored solely by the repository owner (after contribution acti
 Garden Desk Core, the harness, and orchestration code are TypeScript on Node.js. Rust and Swift own only OS capabilities, never product policy, filesystem authorization, network brokering, parsing, or workflow logic:
 
 - Tauri v2 desktop host: window lifecycle, native dialogs, capability-scoped OS integration, Core sidecar supervision, connection bootstrap.
-- `packages/core/native/windows-pipe-guard/`: the current-user-only Windows named pipe, owner and DACL checks, opaque byte relay. TypeScript keeps endpoint naming, RPC parsing, limits, dispatch, and policy.
-- `packages/workers/native/macos-vz-helper/` and `packages/workers/native/windows-hcs-helper/`: microVM launch.
-- `packages/desktop/native/windows-hyper-v-setup/`: one elevated step that adds only the requesting user to the Hyper-V Administrators group. Desktop and Core stay non-elevated; macOS has no administrator setup.
-- `packages/workers/native/windows-appcontainer-launcher/`: the fixed no-capability AppContainer, job limits, scoped read access, worker or runtime launch, and opaque private Unix-socket relay. TypeScript owns runtime arguments and HTTP parsing.
+- `packages/workers/native/macos-vz-helper/`: macOS microVM launch. Keep the archived native helpers and guest image sources for prior releases.
 
 Follow the layers, boundaries, and code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Start from the product architecture and security boundaries, not framework defaults. Keep source small and hand-editable. Install only dependencies pinned in the lockfiles; commit no generated binaries, models, images, build output, or dependency directories. Do not introduce employer-owned, confidential, or third-party proprietary content. Mark carried-forward research claims as research-derived until validated.
 
@@ -71,7 +68,7 @@ Documentation is for people. Write the absolute minimum amount of code comments,
 
 - Local and offline first. No cloud dependency, no silent cloud fallback, no telemetry. Customer-owned audit records leave the machine only by explicit export.
 - No AI infrastructure vocabulary in the ordinary user experience. Outcome-first, previewable, reversible, evidence-linked work with citations.
-- Hardware-aware defaults, not user-managed model configuration. Ternary Bonsai 2.5 27B is the default generation model and Qwen3-Embedding-0.6B the managed encoder ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#model-and-hardware)). Model installation is managed and catalog-driven, never arbitrary paths or unsigned manifests.
+- Hardware-aware defaults, not user-managed model configuration. Splash 1.7.6 runs Qwen4-35B-A3B with its DFlash2 draft on macOS. Qwen3-Embedding-0.6B is the managed CPU encoder ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#model-and-hardware)). Model installation is managed and catalog-driven, never arbitrary paths or unsigned manifests.
 - The model never gets host authority. Agent-authored commands run without command or content security filters inside the microVM. Typed host boundaries control the small set of data and actions that can leave it.
 - Hostile document processing and agent-authored Python, Node.js, and `/bin/sh` run only inside the session-scoped no-network microVM (a virtual machine with no network interface) with a live read-only selected-folder mount and a persistent 128 MiB workspace. Command, URL, or address matching is never network isolation.
 - Host filesystem authority stays in Core. The guest gets `/source` read-only and `/workspace` writable. Destructive or consequential host actions are approval-gated. Approved external connections go through a separate typed, audited broker.

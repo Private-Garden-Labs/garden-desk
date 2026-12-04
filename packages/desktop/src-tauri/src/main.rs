@@ -1,5 +1,3 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -18,20 +16,16 @@ mod diagnostics;
 mod drop_commands;
 mod folder_commands;
 mod law_commands;
-mod package_integrity;
+mod model_commands;
 mod question_commands;
 mod session_commands;
 mod skill_commands;
-mod windows_setup;
-#[cfg(windows)]
-mod windows_setup_windows;
 
 pub(crate) struct CoreBridge {
     child: Mutex<Option<CommandChild>>,
     exited: Arc<AtomicBool>,
     endpoint: String,
     next_id: AtomicU64,
-    _package_locks: package_integrity::PackageLocks,
 }
 
 #[cfg(debug_assertions)]
@@ -68,8 +62,6 @@ impl CoreBridge {
         let workspace = data_root.join("state");
         let ready_file = data_root.join("core.ready");
         let core_resources = resource_root.join("resources/core");
-        let package_locks =
-            package_integrity::lock_packaged_runtime(&resource_root, &core_resources)?;
         fs::create_dir_all(&workspace).map_err(|error| error.to_string())?;
         remove_stale_ready_file(&ready_file)?;
 
@@ -77,7 +69,7 @@ impl CoreBridge {
             "--workspace".to_owned(),
             path_text(&workspace)?,
             "--model-store".to_owned(),
-            path_text(&core_resources.join("models"))?,
+            path_text(&data_root.join("models"))?,
             "--profile".to_owned(),
             "auto".to_owned(),
             "--migration-directory".to_owned(),
@@ -114,7 +106,6 @@ impl CoreBridge {
             exited,
             endpoint,
             next_id: AtomicU64::new(1),
-            _package_locks: package_locks,
         })
     }
 
@@ -135,7 +126,9 @@ impl CoreBridge {
             "params": params,
             "protocolVersion": 1,
         });
-        let response = core_transport::exchange(&self.endpoint, &format!("{request}\n"))?;
+        let read_timeout = Duration::from_secs(if method == "model.restart" { 310 } else { 5 });
+        let response =
+            core_transport::exchange(&self.endpoint, &format!("{request}\n"), read_timeout)?;
         let envelope: Value =
             serde_json::from_slice(&response).map_err(|error| error.to_string())?;
         if let Some(error) = envelope.get("error") {
@@ -251,7 +244,9 @@ fn main() {
             law_commands::build_company_pack,
             session_commands::list_sessions,
             commands::load_draft,
-            commands::model_status,
+            model_commands::model_status,
+            model_commands::set_model_placement,
+            model_commands::restart_model,
             commands::open_catalog_folder,
             commands::open_folder,
             commands::open_release_page,
@@ -271,10 +266,8 @@ fn main() {
             skill_commands::set_skill_enabled,
             skill_commands::skill_locations,
             skill_commands::write_skill,
-            windows_setup::secure_workspace_status,
             commands::start_agent,
-            commands::unload_model,
-            windows_setup::configure_secure_workspace,
+            model_commands::unload_model,
         ])
         .build(tauri::generate_context!())
         .expect("Garden Desk desktop failed");
