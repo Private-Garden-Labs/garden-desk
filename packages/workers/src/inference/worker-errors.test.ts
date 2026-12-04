@@ -21,7 +21,16 @@ it("keeps a healthy resident server after a generation token limit", async () =>
   const socket = join(tmpdir(), `garden-desk-limit-${process.pid}.sock`);
   const server = createServer((req, res) => {
     req.resume();
-    if (req.url === "/health") return void res.end("{}");
+    if (req.url === "/status") {
+      res.end(
+        JSON.stringify({
+          ready: true,
+          maximum_context_tokens: 512,
+          memory_actual: { allocated_bytes: 4096 },
+        }),
+      );
+      return;
+    }
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     res.end(
       `data: ${JSON.stringify({ choices: [{ delta: { content: "{" }, finish_reason: "length" }], usage: { prompt_tokens: 3, completion_tokens: 1 }, timings: { prompt_n: 3, prompt_ms: 1, predicted_n: 1, predicted_ms: 1 } })}\n\ndata: [DONE]\n\n`,
@@ -36,7 +45,6 @@ it("keeps a healthy resident server after a generation token limit", async () =>
           stderr: new PassThrough(),
           stdin: new PassThrough(),
         });
-        setTimeout(() => child.stdout.write("listening on unix://private"), 0);
         return {
           process: child as unknown as NativeWorkerHandle["process"],
           connect: () => createConnection(socket),
