@@ -47,7 +47,7 @@ Desktop (Tauri v2, React)
 
 - This release requires an M3 or later Mac, macOS 26.4 or later, and at least 24 GB of unified memory. Splash 1.7.6 serves Qwen4-35B-A3B (UD-Q4_K_M) with its BF16 image projector and the RadixArk DFlash2 draft.
 - Core installs each model on first use and reuses the verified files. Generation needs about 36.9 GB on disk. Law search and company packs use the separate Qwen3-Embedding-0.6B CPU encoder with ONNX Runtime. Its files need about 625 MB.
-- Technical details has two independent switches. Both are on by default. The first loads all experts in RAM (`--expert-memory off`). Turn it off to let Splash choose the expert memory budget (`auto`). The second reads the n-gram table from the SSD with a 256 MiB RAM cache (`--ple-memory 256M`). Turn it off to load the table in RAM (`off`). Each start uses the saved settings. Select **Restart to apply** to change a running model.
+- Technical details has two independent switches. Both are on by default. The first loads all experts in RAM (`--expert-memory off`). Turn it off to let Splash choose the expert memory budget (`auto`). The second reads the n-gram table from the SSD with a 256 MiB RAM cache (`--ple-memory 256M`). Turn it off to load the table in RAM (`off`). A 48 GB Mac completed a chat with both defaults. On a smaller Mac, turn off the first switch if the model exceeds the available memory. Each start uses the saved settings. Select **Restart to apply** to change a running model.
 - Core reserves 75% of unified memory for inference. Splash reports the available context. Garden Desk uses up to 128K tokens.
 
 ## Code Map

@@ -212,11 +212,13 @@ export class InferenceSupervisor extends ImageInferenceController implements Inf
   }
 
   async modelStatus() {
+    const resident = this.port.residentPlacement?.();
+    const loaded = this.port.residentPlacement
+      ? resident !== undefined
+      : this.resident !== undefined;
     return {
-      ...modelRuntimeStatus(this.active.size > 0, this.resident !== undefined, this.measurements),
-      ...(this.placement === undefined
-        ? {}
-        : { placement: this.placement.status(this.port.residentPlacement?.()) }),
+      ...modelRuntimeStatus(this.active.size > 0, loaded, this.measurements),
+      ...(this.placement === undefined ? {} : { placement: this.placement.status(resident) }),
     };
   }
 

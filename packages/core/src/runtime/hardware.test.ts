@@ -22,6 +22,13 @@ describe("automatic inference hardware policy", () => {
     });
   });
 
+  it("rejects chips older than M3 even with sufficient memory", () => {
+    expect(resolveInferenceHardwarePolicy("auto", "darwin", 48 * GiB, "Apple M2 Max")).toEqual({
+      supported: false,
+      message: "Garden Desk requires a Mac with an M3 or later chip.",
+    });
+  });
+
   it("rejects Windows before inference starts", () => {
     expect(resolveInferenceHardwarePolicy("auto", "win32", 64 * GiB).supported).toBe(false);
   });

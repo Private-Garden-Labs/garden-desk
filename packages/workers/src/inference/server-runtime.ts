@@ -35,6 +35,8 @@ export function serverArguments(input: SplashLaunch): string[] {
 
 interface SplashStatus {
   ready: boolean;
+  requests: { cancelled: number };
+  transport: { pending: number; restarts: number; status_stale: boolean };
   maximum_context_tokens: number;
   memory_actual: { allocated_bytes: number };
 }
@@ -48,6 +50,10 @@ async function readStatus(handle: NativeWorkerHandle, signal: AbortSignal) {
     !Number.isSafeInteger(status.memory_actual?.allocated_bytes)
   )
     throw new ServerError("malformed_worker_message");
+  return status;
+}
+
+function allocation(status: SplashStatus) {
   return {
     gpuMemoryBytes: status.memory_actual.allocated_bytes,
     contextSizeTokens: Math.min(
@@ -55,6 +61,34 @@ async function readStatus(handle: NativeWorkerHandle, signal: AbortSignal) {
       status.maximum_context_tokens,
     ),
   };
+}
+
+async function confirmCancellation(
+  before: SplashStatus,
+  read: (signal: AbortSignal) => Promise<SplashStatus>,
+) {
+  if (
+    before.transport?.status_stale !== false ||
+    !Number.isSafeInteger(before.transport.restarts) ||
+    !Number.isSafeInteger(before.requests?.cancelled)
+  )
+    return false;
+  const signal = AbortSignal.timeout(2_000);
+  try {
+    while (true) {
+      const current = await read(signal);
+      if (current.transport.restarts !== before.transport.restarts) return false;
+      if (
+        current.transport.status_stale === false &&
+        current.transport.pending === 0 &&
+        current.requests.cancelled === before.requests.cancelled + 1
+      )
+        return true;
+      await delay(100, undefined, { signal });
+    }
+  } catch {
+    return false;
+  }
 }
 
 export async function startServer(
@@ -99,10 +133,15 @@ async function waitForServer(handle: NativeWorkerHandle, signal: AbortSignal) {
       signal.throwIfAborted();
       if (stopped) throw serverFailure(output);
       try {
-        const memory = await readStatus(handle, signal);
+        let status = await readStatus(handle, signal);
+        const refresh = async (current: AbortSignal) => {
+          status = await readStatus(handle, current);
+          return status;
+        };
         return Object.assign(handle, {
-          memory: () => memory,
-          readMemory: (current: AbortSignal) => readStatus(handle, current),
+          memory: () => allocation(status),
+          readMemory: async (current: AbortSignal) => allocation(await refresh(current)),
+          confirmCancellation: () => confirmCancellation(status, refresh),
         });
       } catch (error) {
         if (!waitingForSocket(error)) throw error;

@@ -136,9 +136,8 @@ export class InferenceWorkerClient {
       const resident = await this.prepare(execution, request, signal);
       return await this.complete(execution, request, resident, signal);
     } catch (error) {
-      const failure = boundedFailure(error);
+      const failure = signal.aborted ? interruption(signal) : boundedFailure(error);
       await this.releaseFailed(request.operation, failure);
-      if (signal.aborted) throw interruption(signal);
       throw failure;
     } finally {
       this.busy = false;
@@ -149,9 +148,16 @@ export class InferenceWorkerClient {
     if (operation === "embed") {
       await this.encoder?.worker.dispose();
       this.encoder = undefined;
-    } else if (failure.message !== "generation_token_limit") {
-      await this.dropServer();
+      return;
     }
+    if (failure.message === "generation_token_limit") return;
+    if (
+      failure instanceof InferenceWorkerError &&
+      failure.code === "cancelled" &&
+      (await this.resident?.handle.confirmCancellation())
+    )
+      return;
+    await this.dropServer();
   }
 
   private async probe(

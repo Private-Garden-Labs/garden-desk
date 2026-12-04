@@ -5,6 +5,7 @@ import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
+import { text } from "node:stream/consumers";
 import { InferenceWorkerRequestSchema } from "@gardendesk/shared";
 import { describe, expect, it } from "vitest";
 import type {
@@ -205,27 +206,35 @@ describe("M2 inference worker containment", () => {
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: one transport case keeps its server and cleanup together.
 it("uses private HTTP, reuses the server, and cancels a stream before reuse", async () => {
   const socket = join(tmpdir(), `garden-desk-test-${process.pid}.sock`);
+  let cancelled = 0;
+  let pending = 0;
+  let stale = false;
   const server = createServer((req, res) => {
     if (req.url !== "/v1/chat/completions") {
       res.end(
         JSON.stringify({
           ready: true,
+          requests: { cancelled },
+          transport: { pending, restarts: 0, status_stale: stale },
           maximum_context_tokens: 32768,
           memory_actual: { allocated_bytes: 4096 },
         }),
       );
       return;
     }
-    let body = "";
-    req.setEncoding("utf8").on("data", (chunk) => {
-      body += chunk;
-    });
-    req.on("end", () => {
+    void text(req).then((body) => {
       res.writeHead(200, { "Content-Type": "text/event-stream" });
       res.write(
         `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: "private thought" } }] })}\n\n`,
       );
-      if (JSON.parse(body).max_tokens === 1) return;
+      if (JSON.parse(body).max_tokens === 1) {
+        pending = 1;
+        res.once("close", () => {
+          cancelled++;
+          pending = 0;
+        });
+        return;
+      }
       res.end(
         `data: ${JSON.stringify({ choices: [{ delta: { content: '{"result":"ok"}' }, finish_reason: "stop" }], usage: { prompt_tokens: 100, completion_tokens: 4 }, timings: { prompt_n: 10, prompt_ms: 5, predicted_n: 4, predicted_ms: 8 } })}\n\ndata: [DONE]\n\n`,
       );
@@ -253,15 +262,9 @@ it("uses private HTTP, reuses the server, and cancels a stream before reuse", as
   const client = new InferenceWorkerClient(launcher, "unused");
   const base = { modelPath: "m", modelByteLength: 8e9, memoryBudgetBytes: 2 ** 34, timeoutMs: 2e3 };
   const auto = InferenceWorkerRequestSchema.parse({ ...largeGeneration, contextSize: "auto" });
-  try {
-    const result = await client.execute({ ...base, request: auto });
-    expect(result).toMatchObject({
-      operation: "generate",
-      value: { result: "ok" },
-      performance: { promptTokens: 10, outputTokens: 4 },
-    });
+  const cancel = () => {
     const controller = new AbortController();
-    await expect(
+    return expect(
       client.execute({
         ...base,
         request: InferenceWorkerRequestSchema.parse({ ...auto, maxTokens: 1 }),
@@ -269,9 +272,22 @@ it("uses private HTTP, reuses the server, and cancels a stream before reuse", as
         onThinkingDelta: () => controller.abort(),
       }),
     ).rejects.toMatchObject({ code: "cancelled" });
-    await expect(client.execute({ ...base, request: auto })).resolves.toMatchObject({
+  };
+  try {
+    const result = await client.execute({ ...base, request: auto });
+    expect(result).toMatchObject({
       operation: "generate",
+      value: { result: "ok" },
+      performance: { promptTokens: 10, outputTokens: 4 },
     });
+    await cancel();
+    await client.execute({ ...base, request: auto });
+    expect(cancelled).toBe(1);
+    expect(launches).toBe(1);
+    stale = true;
+    await cancel();
+    stale = false;
+    await client.execute({ ...base, request: auto });
     expect(launches).toBe(2);
   } finally {
     await client.unload();
