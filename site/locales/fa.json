@@ -72,7 +72,7 @@
   "home.fact.context": "زمینه",
   "home.fact.operation": "نحوه اجرا",
   "home.fact.setup": "راه‌اندازی",
-  "home.fact.contextValue": "تا 128K توکن",
+  "home.fact.contextValue": "تا 64K توکن",
   "home.fact.operationValue": "کاملاً آفلاین",
   "home.fact.setupValue": "بدون پیکربندی",
   "home.compareTitle": "بقیه راه‌ها نیاز به مونتاژ دارند.",

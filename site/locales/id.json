@@ -72,7 +72,7 @@
   "home.fact.context": "Konteks",
   "home.fact.operation": "Operasi",
   "home.fact.setup": "Penyiapan",
-  "home.fact.contextValue": "Hingga 128K token",
+  "home.fact.contextValue": "Hingga 64K token",
   "home.fact.operationValue": "Sepenuhnya offline",
   "home.fact.setupValue": "Tanpa konfigurasi",
   "home.compareTitle": "Yang lain harus dirakit sendiri.",

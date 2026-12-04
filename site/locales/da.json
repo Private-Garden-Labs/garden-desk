@@ -72,7 +72,7 @@
   "home.fact.context": "Kontekst",
   "home.fact.operation": "Drift",
   "home.fact.setup": "Opsætning",
-  "home.fact.contextValue": "Op til 128K tokens",
+  "home.fact.contextValue": "Op til 64K tokens",
   "home.fact.operationValue": "Helt offline",
   "home.fact.setupValue": "Ingen konfiguration",
   "home.compareTitle": "Alt andet skal sættes sammen selv.",

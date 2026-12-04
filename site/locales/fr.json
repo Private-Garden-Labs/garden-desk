@@ -72,7 +72,7 @@
   "home.fact.context": "Contexte",
   "home.fact.operation": "Fonctionnement",
   "home.fact.setup": "Installation",
-  "home.fact.contextValue": "Jusqu’à 128K tokens",
+  "home.fact.contextValue": "Jusqu’à 64K tokens",
   "home.fact.operationValue": "Entièrement hors ligne",
   "home.fact.setupValue": "Aucune configuration",
   "home.compareTitle": "Tout le reste est à monter soi-même.",

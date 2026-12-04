@@ -9,6 +9,7 @@ export function streamCallbacks(
   let response = "";
   if (phase === "chat") input.onResponse?.(null);
   return {
+    ...(input.onContext && { onContext: input.onContext }),
     onThinkingDelta(delta) {
       thinking = `${thinking}${delta}`.slice(-64_000);
       input.onThinking?.(thinking);

@@ -72,7 +72,7 @@
   "home.fact.context": "Contexto",
   "home.fact.operation": "Funcionamiento",
   "home.fact.setup": "Configuración",
-  "home.fact.contextValue": "Hasta 128K tokens",
+  "home.fact.contextValue": "Hasta 64K tokens",
   "home.fact.operationValue": "Totalmente sin conexión",
   "home.fact.setupValue": "Sin configuración",
   "home.compareTitle": "Todo lo demás hay que montarlo tú.",

@@ -72,7 +72,7 @@
   "home.fact.context": "কনটেক্সট",
   "home.fact.operation": "চালানোর ধরন",
   "home.fact.setup": "সেটআপ",
-  "home.fact.contextValue": "128K টোকেন পর্যন্ত",
+  "home.fact.contextValue": "64K টোকেন পর্যন্ত",
   "home.fact.operationValue": "পুরোপুরি অফলাইন",
   "home.fact.setupValue": "কোনো কনফিগারেশন নেই",
   "home.compareTitle": "বাকি সবকিছু নিজে জোড়া লাগাতে হয়।",

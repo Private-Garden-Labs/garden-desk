@@ -72,7 +72,7 @@
   "home.fact.context": "Bağlam",
   "home.fact.operation": "Çalışma",
   "home.fact.setup": "Kurulum",
-  "home.fact.contextValue": "128K token'a kadar",
+  "home.fact.contextValue": "64K token'a kadar",
   "home.fact.operationValue": "Tamamen çevrimdışı",
   "home.fact.setupValue": "Yapılandırma yok",
   "home.compareTitle": "Diğer her şey kurulum ister.",

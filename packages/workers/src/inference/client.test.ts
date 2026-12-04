@@ -23,9 +23,7 @@ class ScriptLauncher implements NativeWorkerLauncher {
 
   async launch(_request: NativeWorkerLaunchRequest): Promise<NativeWorkerHandle> {
     this.launches += 1;
-    const child = spawn(process.execPath, ["-e", this.script], {
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+    const child = spawn(process.execPath, ["-e", this.script], { stdio: "pipe" });
     return {
       process: child,
       async dispose() {
@@ -214,6 +212,7 @@ it("uses private HTTP, reuses the server, and cancels a stream before reuse", as
       res.end(
         JSON.stringify({
           ready: true,
+          active_requests: pending ? [{ prompt_tokens: 100, generated_tokens: 7 }] : [],
           requests: { cancelled },
           transport: { pending, restarts: 0, status_stale: stale },
           maximum_context_tokens: 32768,
@@ -269,7 +268,10 @@ it("uses private HTTP, reuses the server, and cancels a stream before reuse", as
         ...base,
         request: InferenceWorkerRequestSchema.parse({ ...auto, maxTokens: 1 }),
         signal: controller.signal,
-        onThinkingDelta: () => controller.abort(),
+        ...(stale && { onThinkingDelta: () => controller.abort() }),
+        onContext: (used, capacity) => {
+          if (used === 107 && capacity === 32768) controller.abort();
+        },
       }),
     ).rejects.toMatchObject({ code: "cancelled" });
   };

@@ -72,7 +72,7 @@
   "home.fact.context": "הקשר",
   "home.fact.operation": "הפעלה",
   "home.fact.setup": "הגדרה",
-  "home.fact.contextValue": "עד 128K טוקנים",
+  "home.fact.contextValue": "עד 64K טוקנים",
   "home.fact.operationValue": "לגמרי לא מקוון",
   "home.fact.setupValue": "בלי הגדרות",
   "home.compareTitle": "כל השאר דורש הרכבה עצמית.",

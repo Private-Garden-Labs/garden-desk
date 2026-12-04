@@ -72,7 +72,7 @@
   "home.fact.context": "คอนเท็กซ์",
   "home.fact.operation": "การทำงาน",
   "home.fact.setup": "การตั้งค่า",
-  "home.fact.contextValue": "สูงสุด 128K โทเค็น",
+  "home.fact.contextValue": "สูงสุด 64K โทเค็น",
   "home.fact.operationValue": "ออฟไลน์ทั้งหมด",
   "home.fact.setupValue": "ไม่ต้องตั้งค่า",
   "home.compareTitle": "อย่างอื่นต้องประกอบเองทั้งนั้น",

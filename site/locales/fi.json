@@ -72,7 +72,7 @@
   "home.fact.context": "Konteksti",
   "home.fact.operation": "Toiminta",
   "home.fact.setup": "Käyttöönotto",
-  "home.fact.contextValue": "Jopa 128K tokenia",
+  "home.fact.contextValue": "Jopa 64K tokenia",
   "home.fact.operationValue": "Täysin offline",
   "home.fact.setupValue": "Ei asetuksia",
   "home.compareTitle": "Kaikki muu vaatii kokoamista.",

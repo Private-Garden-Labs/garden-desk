@@ -72,7 +72,7 @@
   "home.fact.context": "Kontext",
   "home.fact.operation": "Provoz",
   "home.fact.setup": "Nastavení",
-  "home.fact.contextValue": "Až 128K tokenů",
+  "home.fact.contextValue": "Až 64K tokenů",
   "home.fact.operationValue": "Zcela offline",
   "home.fact.setupValue": "Bez konfigurace",
   "home.compareTitle": "Všechno ostatní si musíte poskládat.",

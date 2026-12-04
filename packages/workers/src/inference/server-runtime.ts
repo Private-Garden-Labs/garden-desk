@@ -26,7 +26,10 @@ export function serverArguments(input: SplashLaunch): string[] {
     placement.ngramOnSsd ? "256M" : "off",
     "--max-memory",
     String(input.memoryBudgetBytes),
-    ...(input.contextTokens === "auto" ? [] : ["--max-context", String(input.contextTokens)]),
+    "--max-context",
+    String(
+      input.contextTokens === "auto" ? INFERENCE_PROFILE.defaultContextTokens : input.contextTokens,
+    ),
     "--max-concurrent-requests",
     "1",
     "--no-webui",
@@ -36,6 +39,7 @@ export function serverArguments(input: SplashLaunch): string[] {
 interface SplashStatus {
   ready: boolean;
   requests: { cancelled: number };
+  active_requests: Array<{ prompt_tokens: number; generated_tokens: number }>;
   transport: { pending: number; restarts: number; status_stale: boolean };
   maximum_context_tokens: number;
   memory_actual: { allocated_bytes: number };
@@ -61,6 +65,24 @@ function allocation(status: SplashStatus) {
       status.maximum_context_tokens,
     ),
   };
+}
+
+export async function trackContext(
+  handle: NativeWorkerHandle,
+  signal: AbortSignal,
+  onContext: (used: number, allocated: number) => void,
+) {
+  let lastUsed = -1;
+  while (!signal.aborted) {
+    await delay(700, undefined, { signal });
+    const status = await readStatus(handle, signal);
+    const active = status.active_requests[0];
+    if (!active || status.transport.status_stale || signal.aborted) continue;
+    const used = active.prompt_tokens + active.generated_tokens;
+    if (used === lastUsed) continue;
+    lastUsed = used;
+    onContext(used, allocation(status).contextSizeTokens);
+  }
 }
 
 async function confirmCancellation(

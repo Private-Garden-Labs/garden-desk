@@ -72,7 +72,7 @@
   "home.fact.context": "Context",
   "home.fact.operation": "Werking",
   "home.fact.setup": "Installatie",
-  "home.fact.contextValue": "Tot 128K tokens",
+  "home.fact.contextValue": "Tot 64K tokens",
   "home.fact.operationValue": "Volledig offline",
   "home.fact.setupValue": "Geen configuratie",
   "home.compareTitle": "Al het andere is zelf in elkaar zetten.",

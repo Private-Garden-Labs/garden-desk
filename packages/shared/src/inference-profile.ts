@@ -6,6 +6,7 @@ export const INFERENCE_PROFILE = {
   encoderId: "qwen3-embedding-0.6b-int8",
   encoderContextTokens: 1024,
   minimumContextTokens: 32_768,
+  defaultContextTokens: 65_536,
   maximumContextTokens: 131_072,
   imageContextTokens: 8_192,
   imageTokens: 2_048,

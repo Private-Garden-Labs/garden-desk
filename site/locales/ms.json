@@ -72,7 +72,7 @@
   "home.fact.context": "Konteks",
   "home.fact.operation": "Operasi",
   "home.fact.setup": "Persediaan",
-  "home.fact.contextValue": "Sehingga 128K token",
+  "home.fact.contextValue": "Sehingga 64K token",
   "home.fact.operationValue": "Sepenuhnya luar talian",
   "home.fact.setupValue": "Tiada konfigurasi",
   "home.compareTitle": "Yang lain perlu dipasang sendiri.",

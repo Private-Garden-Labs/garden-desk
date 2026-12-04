@@ -17,7 +17,7 @@ import {
 } from "./resident-worker.js";
 import { chatBody, completeChat } from "./server-chat.js";
 import { ServerError } from "./server-http.js";
-import { type SplashLaunch, startServer } from "./server-runtime.js";
+import { type SplashLaunch, startServer, trackContext } from "./server-runtime.js";
 
 export { type InferenceExecution, InferenceWorkerError } from "./resident-worker.js";
 
@@ -188,7 +188,7 @@ export class InferenceWorkerClient {
     const current = this.resident;
     if (
       current?.launch.modelPath === modelPath &&
-      (request.contextSize === "auto" || current.launch.contextTokens === request.contextSize)
+      current.launch.contextTokens === request.contextSize
     )
       return current;
     await this.dropServer();
@@ -217,7 +217,7 @@ export class InferenceWorkerClient {
     }
   }
 
-  private memory(budgetBytes: number) {
+  private memory(budgetBytes: number, contextLimitTokens: number) {
     const gpu = this.launcher.gpu;
     return {
       budgetBytes,
@@ -227,7 +227,7 @@ export class InferenceWorkerClient {
       ...(gpu?.detectedMemoryBytes === undefined
         ? {}
         : { detectedGpuMemoryBytes: gpu.detectedMemoryBytes }),
-      contextLimitTokens: INFERENCE_PROFILE.maximumContextTokens,
+      contextLimitTokens,
       contextLimitReason: "certified_standard",
       sequenceCount: 1,
     };
@@ -245,9 +245,26 @@ export class InferenceWorkerClient {
       requestId: request.requestId,
       status: "ok",
       operation: request.operation,
-      memory: { ...this.memory(execution.memoryBudgetBytes), ...handle.memory() },
+      memory: {
+        ...this.memory(
+          execution.memoryBudgetBytes,
+          request.contextSize === "auto"
+            ? INFERENCE_PROFILE.defaultContextTokens
+            : request.contextSize,
+        ),
+        ...handle.memory(),
+      },
     };
-    const result = await completeChat(handle, chatBody(request, execution), signal, execution);
+    const tracking = new AbortController();
+    const contextSignal = AbortSignal.any([signal, tracking.signal]);
+    if (execution.onContext)
+      void trackContext(handle, contextSignal, execution.onContext).catch(() => undefined);
+    const result = await completeChat(
+      handle,
+      chatBody(request, execution),
+      signal,
+      execution,
+    ).finally(() => tracking.abort());
     Object.assign(base.memory, await handle.readMemory(signal));
     if (request.operation === "chat")
       return InferenceWorkerResponseSchema.parse({ ...base, ...result });

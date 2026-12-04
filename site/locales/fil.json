@@ -72,7 +72,7 @@
   "home.fact.context": "Context",
   "home.fact.operation": "Operasyon",
   "home.fact.setup": "Setup",
-  "home.fact.contextValue": "Hanggang 128K tokens",
+  "home.fact.contextValue": "Hanggang 64K tokens",
   "home.fact.operationValue": "Ganap na offline",
   "home.fact.setupValue": "Walang configuration",
   "home.compareTitle": "Lahat ng iba, kailangan pang buuin.",

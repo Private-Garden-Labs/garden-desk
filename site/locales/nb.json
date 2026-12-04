@@ -72,7 +72,7 @@
   "home.fact.context": "Kontekst",
   "home.fact.operation": "Drift",
   "home.fact.setup": "Oppsett",
-  "home.fact.contextValue": "Opptil 128K tokens",
+  "home.fact.contextValue": "Opptil 64K tokens",
   "home.fact.operationValue": "Helt frakoblet",
   "home.fact.setupValue": "Ingen konfigurasjon",
   "home.compareTitle": "Alt annet må du sette sammen selv.",

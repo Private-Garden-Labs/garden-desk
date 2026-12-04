@@ -56,6 +56,7 @@ export interface InferenceExecution {
   memoryBudgetBytes: number;
   timeoutMs: number;
   signal?: AbortSignal;
+  onContext?(used: number, allocated: number): void;
   onThinkingDelta?(text: string): void;
   onResponseDelta?(text: string): void;
 }
@@ -90,6 +91,7 @@ export interface ImageInferencePort {
 
 export interface InferenceStreamCallbacks {
   reasoning?: Map<string, string>;
+  onContext?(used: number, allocated: number): void;
   onThinkingDelta?(text: string): void;
   onResponseDelta?(text: string): void;
 }

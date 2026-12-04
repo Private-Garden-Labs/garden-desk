@@ -72,7 +72,7 @@
   "home.fact.context": "Context",
   "home.fact.operation": "Operation",
   "home.fact.setup": "Setup",
-  "home.fact.contextValue": "Up to 128K tokens",
+  "home.fact.contextValue": "Up to 64K tokens",
   "home.fact.operationValue": "Completely offline",
   "home.fact.setupValue": "No configuration",
   "home.compareTitle": "Everything else is assembly required.",

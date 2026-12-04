@@ -72,7 +72,7 @@
   "home.fact.context": "コンテキスト",
   "home.fact.operation": "動作",
   "home.fact.setup": "セットアップ",
-  "home.fact.contextValue": "最大 128K トークン",
+  "home.fact.contextValue": "最大 64K トークン",
   "home.fact.operationValue": "完全オフライン",
   "home.fact.setupValue": "設定不要",
   "home.compareTitle": "ほかは、自分で組み立てる必要があります。",

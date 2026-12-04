@@ -13,6 +13,7 @@ export interface InferenceExecution {
   timeoutMs: number;
   signal?: AbortSignal;
   reasoning?: Map<string, string>;
+  onContext?(used: number, allocated: number): void;
   onThinkingDelta?(text: string): void;
   onResponseDelta?(text: string): void;
 }

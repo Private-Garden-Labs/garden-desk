@@ -72,7 +72,7 @@
   "home.fact.context": "Kontext",
   "home.fact.operation": "Betrieb",
   "home.fact.setup": "Einrichtung",
-  "home.fact.contextValue": "Bis zu 128K Token",
+  "home.fact.contextValue": "Bis zu 64K Token",
   "home.fact.operationValue": "Komplett offline",
   "home.fact.setupValue": "Keine Konfiguration",
   "home.compareTitle": "Alles andere ist Bastelarbeit.",

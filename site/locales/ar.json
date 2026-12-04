@@ -72,7 +72,7 @@
   "home.fact.context": "السياق",
   "home.fact.operation": "التشغيل",
   "home.fact.setup": "الإعداد",
-  "home.fact.contextValue": "حتى 128K رمز",
+  "home.fact.contextValue": "حتى 64K رمز",
   "home.fact.operationValue": "دون اتصال بالكامل",
   "home.fact.setupValue": "بلا إعداد",
   "home.compareTitle": "كل ما سواه يحتاج إلى تركيب.",

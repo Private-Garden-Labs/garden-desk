@@ -72,7 +72,7 @@
   "home.fact.context": "कॉन्टेक्स्ट",
   "home.fact.operation": "संचालन",
   "home.fact.setup": "सेटअप",
-  "home.fact.contextValue": "128K टोकन तक",
+  "home.fact.contextValue": "64K टोकन तक",
   "home.fact.operationValue": "पूरी तरह ऑफ़लाइन",
   "home.fact.setupValue": "कोई कॉन्फ़िगरेशन नहीं",
   "home.compareTitle": "बाकी सबको खुद जोड़ना पड़ता है।",

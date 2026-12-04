@@ -72,7 +72,7 @@
   "home.fact.context": "上下文",
   "home.fact.operation": "运行方式",
   "home.fact.setup": "设置",
-  "home.fact.contextValue": "最多 128K 个 token",
+  "home.fact.contextValue": "最多 64K 个 token",
   "home.fact.operationValue": "完全离线",
   "home.fact.setupValue": "无需配置",
   "home.compareTitle": "其他方案都得自己动手组装。",

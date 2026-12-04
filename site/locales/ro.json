@@ -72,7 +72,7 @@
   "home.fact.context": "Context",
   "home.fact.operation": "Funcționare",
   "home.fact.setup": "Configurare",
-  "home.fact.contextValue": "Până la 128K tokeni",
+  "home.fact.contextValue": "Până la 64K tokeni",
   "home.fact.operationValue": "Complet offline",
   "home.fact.setupValue": "Fără configurare",
   "home.compareTitle": "Orice altceva se montează singur.",

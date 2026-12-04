@@ -72,7 +72,7 @@
   "home.fact.context": "Kontext",
   "home.fact.operation": "Drift",
   "home.fact.setup": "Installation",
-  "home.fact.contextValue": "Upp till 128K tokens",
+  "home.fact.contextValue": "Upp till 64K tokens",
   "home.fact.operationValue": "Helt offline",
   "home.fact.setupValue": "Ingen konfiguration",
   "home.compareTitle": "Allt annat kräver hopsättning.",

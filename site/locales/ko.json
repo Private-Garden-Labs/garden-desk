@@ -72,7 +72,7 @@
   "home.fact.context": "컨텍스트",
   "home.fact.operation": "작동 방식",
   "home.fact.setup": "설정",
-  "home.fact.contextValue": "최대 128K 토큰",
+  "home.fact.contextValue": "최대 64K 토큰",
   "home.fact.operationValue": "완전 오프라인",
   "home.fact.setupValue": "설정 불필요",
   "home.compareTitle": "다른 방법은 직접 조립해야 해요.",
