@@ -24,7 +24,7 @@ Core controls folder access, approvals, audit, and recovery. The model proposes 
 
 ## Get Garden Desk
 
-On a Mac, use an M3 or later chip, macOS 26.4 or later, and at least 24 GB of memory. Allow about 38 GB for the first model download. On smaller Macs, turn off **Keep all MoE experts in RAM** in Technical Details if the model does not fit.
+On a Mac, local inference requires an M3 or later chip, macOS 26.4 or later, and at least 24 GB of unified memory. Allow about 38 GB for the first model download. Below 48 GB, Splash automatically streams experts to stay within its memory budget. We verified chat on a 48 GB Mac. The 24 GB configuration still awaits hardware verification.
 
 On Windows 11 x64, use Pro or Enterprise with Hyper-V and an NVIDIA Blackwell GPU with compute capability 12.0. The first download includes a 45.4 GB model pack. We verified chat on an RTX 5070 Ti with 16 GB of VRAM and 32 GB of system RAM. Later starts reuse the model on both platforms.
 

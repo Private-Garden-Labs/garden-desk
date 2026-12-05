@@ -69,7 +69,10 @@ export async function createInferenceService(
   const workerEntryPath =
     options.workerEntryPath ??
     fileURLToPath(new URL("../../../workers/dist/inference/worker.js", import.meta.url));
-  const placement = await ModelPlacementSettings.open(scope);
+  const placement = await ModelPlacementSettings.open(
+    scope,
+    localRuntime.defaultPlacement(policy.memoryBudgetBytes),
+  );
   const launcher = await localRuntime.launcher({
     workspace: scope.root,
     helperPath: options.inferenceHelperPath,

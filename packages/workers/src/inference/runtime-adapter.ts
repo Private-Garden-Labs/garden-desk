@@ -1,6 +1,5 @@
 import { dirname, join, resolve } from "node:path";
 import {
-  DEFAULT_MODEL_PLACEMENT,
   INFERENCE_PROFILE,
   LOCAL_RUNTIME_ID,
   type LocalRuntimeId,
@@ -25,6 +24,7 @@ interface RuntimeOptions {
 }
 interface RuntimeAdapter {
   unavailable: string;
+  defaultPlacement(memoryBudgetBytes: number): ModelPlacement;
   launcher(options: RuntimeOptions): Promise<NativeWorkerLauncher | undefined>;
   readPaths(target: string): string[];
   arguments(input: ServerLaunch, context: string, placement: ModelPlacement): string[];
@@ -33,6 +33,10 @@ interface RuntimeAdapter {
 
 export const runtimeAdapters = {
   splash: {
+    defaultPlacement: (memoryBudgetBytes) => ({
+      expertsInRam: memoryBudgetBytes >= 36 * 1024 ** 3,
+      ngramOnSsd: true,
+    }),
     unavailable: "This runtime requires an Apple silicon Mac.",
     async launcher({ workspace, runtimePath }) {
       if (process.platform !== "darwin" || process.arch !== "arm64") return undefined;
@@ -69,6 +73,7 @@ export const runtimeAdapters = {
     reportsGpuAllocation: true,
   },
   basalt: {
+    defaultPlacement: () => ({ expertsInRam: true, ngramOnSsd: true }),
     unavailable: "This Windows runtime requires an NVIDIA GPU with CUDA compute capability 12.0.",
     launcher: ({ helperPath, runtimePath }) =>
       WindowsNativeWorkerLauncher.detect(
@@ -110,5 +115,9 @@ export const localRuntime: RuntimeAdapter = runtimeAdapters[LOCAL_RUNTIME_ID];
 export function serverArguments(input: ServerLaunch, adapter: RuntimeAdapter = localRuntime) {
   const tokens =
     input.contextTokens === "auto" ? INFERENCE_PROFILE.defaultContextTokens : input.contextTokens;
-  return adapter.arguments(input, String(tokens), input.placement ?? DEFAULT_MODEL_PLACEMENT);
+  return adapter.arguments(
+    input,
+    String(tokens),
+    input.placement ?? adapter.defaultPlacement(input.memoryBudgetBytes),
+  );
 }

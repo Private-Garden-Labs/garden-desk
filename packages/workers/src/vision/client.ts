@@ -1,10 +1,7 @@
 // biome-ignore lint/style/noRestrictedImports: Core supplies a staged image; this boundary sends its bytes to the private server.
 import { readFile } from "node:fs/promises";
-import {
-  DEFAULT_MODEL_PLACEMENT,
-  INFERENCE_PROFILE,
-  type ModelPlacement,
-} from "@gardendesk/shared";
+import { INFERENCE_PROFILE, type ModelPlacement } from "@gardendesk/shared";
+import { localRuntime } from "../inference/runtime-adapter.js";
 import { completeChat } from "../inference/server-chat.js";
 import { startServer } from "../inference/server-runtime.js";
 import type { NativeWorkerLauncher } from "../native/launcher.js";
@@ -23,7 +20,9 @@ export class LocalVisionClient {
   constructor(
     private readonly launcher: NativeWorkerLauncher,
     private readonly entryPath: string,
-    private readonly getPlacement: () => ModelPlacement = () => DEFAULT_MODEL_PLACEMENT,
+    private readonly getPlacement: (
+      budget: number,
+    ) => ModelPlacement = localRuntime.defaultPlacement,
   ) {}
 
   async inspect(input: VisionExecution): Promise<{ text: string }> {
@@ -41,7 +40,7 @@ export class LocalVisionClient {
       {
         ...input,
         contextTokens: INFERENCE_PROFILE.imageContextTokens,
-        placement: this.getPlacement(),
+        placement: this.getPlacement(input.memoryBudgetBytes),
       },
       signal,
     );

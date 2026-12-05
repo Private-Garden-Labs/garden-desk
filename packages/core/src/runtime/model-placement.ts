@@ -1,8 +1,4 @@
-import {
-  DEFAULT_MODEL_PLACEMENT,
-  type ModelPlacement,
-  ModelPlacementSchema,
-} from "@gardendesk/shared";
+import { type ModelPlacement, ModelPlacementSchema } from "@gardendesk/shared";
 import { ScopedFileSystem, type WorkspaceScope } from "../workspace/scope.js";
 import { AsyncSerial } from "./serial.js";
 
@@ -16,9 +12,12 @@ export class ModelPlacementSettings {
     private saved: ModelPlacement,
   ) {}
 
-  static async open(scope: WorkspaceScope): Promise<ModelPlacementSettings> {
+  static async open(
+    scope: WorkspaceScope,
+    defaults: ModelPlacement,
+  ): Promise<ModelPlacementSettings> {
     const files = new ScopedFileSystem(scope);
-    let saved = DEFAULT_MODEL_PLACEMENT;
+    let saved = defaults;
     try {
       saved = ModelPlacementSchema.parse(JSON.parse((await files.read(path)).toString("utf8")));
     } catch (error) {

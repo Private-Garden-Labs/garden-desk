@@ -122,13 +122,13 @@ it("saves each placement setting and compares it with the resident model", async
   roots.push(root);
   await mkdir(join(root, ".garden-desk"));
   const scope = await WorkspaceScope.create(root);
-  const placement = await ModelPlacementSettings.open(scope);
-  const resident = placement.get();
-  expect(resident).toEqual({ expertsInRam: true, ngramOnSsd: true });
+  const defaults = { expertsInRam: true, ngramOnSsd: true };
+  const placement = await ModelPlacementSettings.open(scope, defaults);
+  expect(placement.get()).toEqual(defaults);
   await Promise.all([placement.set("expertsInRam", false), placement.set("ngramOnSsd", false)]);
   await placement.set("ngramOnSsd", true);
-  const saved = await ModelPlacementSettings.open(scope);
-  expect(saved.status(resident)).toEqual({
+  const saved = await ModelPlacementSettings.open(scope, defaults);
+  expect(saved.status(defaults)).toEqual({
     expertsInRam: false,
     ngramOnSsd: true,
     restartRequired: true,

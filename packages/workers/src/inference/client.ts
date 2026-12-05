@@ -1,6 +1,5 @@
 import { dirname, join } from "node:path";
 import {
-  DEFAULT_MODEL_PLACEMENT,
   INFERENCE_PROFILE,
   type InferenceWorkerRequest,
   type InferenceWorkerResponse,
@@ -15,7 +14,7 @@ import {
   InferenceWorkerError,
   ResidentWorker,
 } from "./resident-worker.js";
-import type { ServerLaunch } from "./runtime-adapter.js";
+import { localRuntime, type ServerLaunch } from "./runtime-adapter.js";
 import { chatBody, completeChat } from "./server-chat.js";
 import { ServerError } from "./server-http.js";
 import { startServer, trackContext } from "./server-runtime.js";
@@ -56,7 +55,9 @@ export class InferenceWorkerClient {
   constructor(
     private readonly launcher: NativeWorkerLauncher,
     private readonly workerEntryPath: string,
-    private readonly getPlacement: () => ModelPlacement = () => DEFAULT_MODEL_PLACEMENT,
+    private readonly getPlacement: (
+      budget: number,
+    ) => ModelPlacement = localRuntime.defaultPlacement,
   ) {}
 
   residentPlacement() {
@@ -69,7 +70,10 @@ export class InferenceWorkerClient {
     this.busy = true;
     try {
       await this.dropServer();
-      await this.start({ ...current.launch, placement: this.getPlacement() }, signal);
+      await this.start(
+        { ...current.launch, placement: this.getPlacement(current.launch.memoryBudgetBytes) },
+        signal,
+      );
       return true;
     } finally {
       this.busy = false;
@@ -199,7 +203,7 @@ export class InferenceWorkerClient {
           modelPath,
           contextTokens: request.contextSize,
           memoryBudgetBytes: execution.memoryBudgetBytes,
-          placement: this.getPlacement(),
+          placement: this.getPlacement(execution.memoryBudgetBytes),
         },
         signal,
       );

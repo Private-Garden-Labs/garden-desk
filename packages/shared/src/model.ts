@@ -106,7 +106,6 @@ export const ModelPlacementSchema = z.object({
   ngramOnSsd: z.boolean(),
 });
 export type ModelPlacement = z.infer<typeof ModelPlacementSchema>;
-export const DEFAULT_MODEL_PLACEMENT: ModelPlacement = { expertsInRam: true, ngramOnSsd: true };
 
 export const ModelRuntimeStatusSchema = z.object({
   modelId: ModelIdSchema,

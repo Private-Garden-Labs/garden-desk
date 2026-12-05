@@ -85,6 +85,15 @@ it("uses the model card sampling values", () => {
   expect(chatBody(structured, {}).temperature).toBe(0);
 });
 
+it("lets Splash size the expert cache within a 24 GiB Mac's 18 GiB inference budget", () => {
+  const args = serverArguments(
+    { modelPath: "model.gguf", contextTokens: "auto", memoryBudgetBytes: 18 * 1024 ** 3 },
+    runtimeAdapters.splash,
+  );
+  expect(args[args.indexOf("--expert-memory") + 1]).toBe("auto");
+  expect(args[args.indexOf("--ple-memory") + 1]).toBe("256M");
+});
+
 it("applies the two saved memory settings independently", () => {
   const input = {
     modelPath: "model.gguf",

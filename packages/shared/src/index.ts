@@ -13,7 +13,6 @@ export * from "./inference-profile.js";
 export * from "./jobs.js";
 export * from "./laws.js";
 export {
-  DEFAULT_MODEL_PLACEMENT,
   type ModelAsset,
   ModelAssetSchema,
   type ModelManifest,
