@@ -2,7 +2,6 @@ import { lstat, readdir, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSidecar } from "./build-sidecar.js";
-import { prepareDevelopmentModelOutput } from "./package-output-cleanup.js";
 import { prepareDevelopmentRuntimeOutput } from "./prepare-dev-runtime.js";
 import { developmentResourceContract } from "./src/dev-resource-contract.js";
 
@@ -46,7 +45,6 @@ if (!resourcesCurrent) {
   await buildSidecar("development");
 }
 if (process.platform === "darwin") await prepareDevelopmentRuntimeOutput(desktopRoot);
-await prepareDevelopmentModelOutput(desktopRoot, repositoryRoot);
 console.log(
   resourcesCurrent
     ? "[Garden Desk startup] Offline resources are current; starting the frontend."

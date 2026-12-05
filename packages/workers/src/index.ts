@@ -4,6 +4,7 @@ export type { InferenceDiagnosticOperation } from "./inference/development-diagn
 export { recordDevelopmentHostFailure } from "./inference/development-diagnostics.js";
 export { waitForDevelopmentHostRecord } from "./inference/development-host-record-wait.js";
 export { FakeInferenceWorker } from "./inference/fake.js";
+export { localRuntime } from "./inference/runtime-adapter.js";
 export { serverRequest } from "./inference/server-http.js";
 export { startServer } from "./inference/server-runtime.js";
 export { decodeFrame, encodeFrame, FrameDecoder } from "./ipc.js";
@@ -29,14 +30,6 @@ export type {
 } from "./native/launcher.js";
 export { NativeWorkerLaunchError } from "./native/launcher.js";
 export { MacOsNativeWorkerLauncher } from "./native/macos.js";
-export {
-  type WindowsGpuLaunch,
-  WindowsNativeWorkerLauncher,
-  windowsNativeWorkerEntryPath,
-} from "./native/windows.js";
-export {
-  createWindowsInferenceRuntime,
-  type NeutralInferenceHardwareProfile,
-} from "./native/windows-runtime.js";
+export { WindowsNativeWorkerLauncher } from "./native/windows.js";
 export type { VisionExecution } from "./vision/client.js";
-export { LlamaVisionClient } from "./vision/client.js";
+export { LocalVisionClient } from "./vision/client.js";

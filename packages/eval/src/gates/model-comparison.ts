@@ -1,13 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { totalmem } from "node:os";
 import { join, resolve } from "node:path";
+import { ModelResolver } from "@gardendesk/core";
 import { INFERENCE_PROFILE } from "@gardendesk/shared";
-import {
-  createWindowsInferenceRuntime,
-  MacOsNativeWorkerLauncher,
-  type NativeWorkerLauncher,
-  serverRequest,
-  startServer,
-} from "@gardendesk/workers";
+import { localRuntime, serverRequest, startServer } from "@gardendesk/workers";
 import {
   type ChoiceCase,
   choiceCases,
@@ -36,19 +32,10 @@ interface ToolCall {
 
 const repository = process.cwd();
 const signal = AbortSignal.timeout(90 * 60_000);
-const speculation = (argument("--speculation") ?? "none") as "none" | "ngram-mod";
 const label = argument("--label") ?? INFERENCE_PROFILE.modelId;
 const url = argument("--url");
-const modelPath =
-  argument("--model") ??
-  join(repository, "packages/eval/.generated/models", `${INFERENCE_PROFILE.modelId}.gguf`);
-const runtimeDirectory =
-  argument("--runtime") ??
-  join(
-    repository,
-    "packages/eval/.generated/inference",
-    process.platform === "win32" ? "windows-cuda-x64" : "macos-arm64",
-  );
+const modelPath = argument("--model");
+const runtimeDirectory = argument("--runtime");
 const contexts = (argument("--contexts") ?? String(INFERENCE_PROFILE.minimumContextTokens))
   .split(",")
   .map(Number);
@@ -58,21 +45,6 @@ const thinking = { chat_template_kwargs: { enable_thinking: false } };
 function argument(name: string): string | undefined {
   const index = process.argv.indexOf(name);
   return index < 0 ? undefined : process.argv[index + 1];
-}
-
-async function launcher(): Promise<NativeWorkerLauncher> {
-  if (process.platform === "win32") {
-    const runtime = await createWindowsInferenceRuntime({
-      inferenceHelperPath: join(
-        repository,
-        "packages/workers/native/windows-appcontainer-launcher/.generated/garden-desk-appcontainer-launcher.exe",
-      ),
-      inferenceRuntimePath: join(runtimeDirectory, "llama-server.exe"),
-      workerEntryPath: "",
-    });
-    return runtime.workerLauncher;
-  }
-  return new MacOsNativeWorkerLauncher([], join(runtimeDirectory, "llama-server"));
 }
 
 async function openServer(contextTokens: number): Promise<Server & { loadMs: number }> {
@@ -93,14 +65,21 @@ async function openServer(contextTokens: number): Promise<Server & { loadMs: num
       stop: async () => {},
     };
   }
+  const launcher = await localRuntime.launcher({ runtimePath: runtimeDirectory });
+  if (!launcher) throw new Error(localRuntime.unavailable);
   const handle = await startServer(
-    await launcher(),
+    launcher,
     "",
     {
-      modelPath,
-      memoryBudgetBytes: INFERENCE_PROFILE.memoryBudgetBytes,
+      modelPath:
+        modelPath ??
+        (
+          await (
+            await ModelResolver.open(join(repository, "packages/eval/.generated/models"))
+          ).resolve(INFERENCE_PROFILE.modelId, signal)
+        ).path,
+      memoryBudgetBytes: Math.floor(totalmem() * 0.75),
       contextTokens,
-      speculation,
     },
     signal,
   );
@@ -229,8 +208,8 @@ async function specialistChoice(server: Server) {
 const report: Json = {
   label,
   modelPath: url ?? modelPath,
-  runtime: url ?? runtimeDirectory,
-  speculation,
+  runtime: url ?? runtimeDirectory ?? INFERENCE_PROFILE.runtimeBuild,
+  speculation: url ? "server default" : INFERENCE_PROFILE.speculation,
   platform: process.platform,
   startedAt: new Date().toISOString(),
   contexts: [] as Json[],

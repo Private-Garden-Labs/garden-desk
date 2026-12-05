@@ -44,9 +44,7 @@ describe("development inference diagnostic containment", () => {
     expect(worker).not.toContain("writeDevelopmentWorkerFailure");
     expect(worker).not.toContain("writeDevelopmentWorkerStderrReady");
     expect(worker).not.toContain("waitForDevelopmentHostRecord");
-    expect(worker).not.toContain("writeDevelopmentLlamaLog");
     expect(worker).not.toContain("[garden-desk-inference] worker-stderr-ready");
-    expect(worker).not.toContain("[node-llama-cpp]");
     expect(core).not.toContain("inference-diagnostics");
     expect(core).not.toContain("inference-host.log");
     expect(core).not.toContain("worker-stderr.log");
@@ -57,6 +55,5 @@ describe("development inference diagnostic containment", () => {
     expect(core).not.toContain("writeDevelopmentWorkerStderrReady");
     expect(core).not.toContain("[garden-desk-inference] operation=");
     expect(core).not.toContain("[garden-desk-inference] worker-stderr-ready");
-    expect(core).not.toContain("[node-llama-cpp]");
   });
 });

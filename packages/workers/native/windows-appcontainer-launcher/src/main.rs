@@ -73,8 +73,9 @@ fn run_worker(arguments: RunArguments) -> Result<i32, Box<dyn Error>> {
         &container.profile_path()?,
         process::GpuEnvironment {
             backend: arguments.gpu.backend,
-            device_index: arguments.gpu.device_index,
+            device: arguments.gpu.device,
         },
+        None,
     )
 }
 
@@ -96,8 +97,9 @@ fn run_server(arguments: ServerArguments) -> Result<i32, Box<dyn Error>> {
         &container.profile_path()?,
         process::GpuEnvironment {
             backend: arguments.gpu.backend,
-            device_index: arguments.gpu.device_index,
+            device: arguments.gpu.device,
         },
+        Some(arguments.parent_pid),
     )
 }
 

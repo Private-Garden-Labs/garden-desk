@@ -31,13 +31,6 @@ async function temporaryRoot(): Promise<string> {
 }
 
 async function createEscapeLink(parent: string, root: string): Promise<string> {
-  if (process.platform === "win32") {
-    const outside = join(parent, "outside");
-    await mkdir(outside);
-    await writeFile(join(outside, "outside.txt"), "outside");
-    await symlink(outside, join(root, "escape"), "junction");
-    return "escape/outside.txt";
-  }
   const outside = join(parent, "outside.txt");
   await writeFile(outside, "outside");
   await symlink(outside, join(root, "escape.txt"));
@@ -102,11 +95,7 @@ describe("M1 internal workspace path security", () => {
     const outside = join(parent, "outside");
     await mkdir(root);
     await mkdir(outside);
-    await symlink(
-      outside,
-      join(root, ".garden-desk"),
-      process.platform === "win32" ? "junction" : "dir",
-    );
+    await symlink(outside, join(root, ".garden-desk"), "dir");
     await expect(createTestCore(root)).rejects.toThrow("workspace_directory_unsafe");
     await expect(ArtifactStore.create(await WorkspaceScope.create(root))).rejects.toThrow(
       "path_out_of_scope",

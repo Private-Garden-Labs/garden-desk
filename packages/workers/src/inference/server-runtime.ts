@@ -1,137 +1,156 @@
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { INFERENCE_PROFILE } from "@gardendesk/shared";
 import type { NativeWorkerHandle, NativeWorkerLauncher } from "../native/launcher.js";
+import { localRuntime, type ServerLaunch, serverArguments } from "./runtime-adapter.js";
 import { ServerError, serverFailure, serverRequest } from "./server-http.js";
-import { observeServerMemory, type ServerAllocations } from "./server-memory.js";
 
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: keep the fixed runtime arguments together.
-export function serverArguments(input: {
-  backend: "metal" | "cuda" | "hip";
-  modelPath: string;
-  contextTokens: number;
-  embedding?: boolean;
-  projectorPath?: string;
-  speculation: "none" | "ngram-mod";
-}): string[] {
-  const device = { metal: "MTL0", cuda: "CUDA0", hip: "ROCm0" }[input.backend];
-  return [
-    "--model",
-    input.modelPath,
-    "--offline",
-    "--no-ui",
-    "--no-ui-mcp-proxy",
-    "--jinja",
-    "--fit",
-    "off",
-    ...(input.embedding
-      ? ["--device", "none", "--gpu-layers", "0"]
-      : [
-          "--gpu-layers",
-          "all",
-          "--override-tensor",
-          `.*=${device}`,
-          "--split-mode",
-          "none",
-          "--main-gpu",
-          "0",
-        ]),
-    "--flash-attn",
-    "on",
-    "--ctx-size",
-    String(input.contextTokens),
-    "--parallel",
-    "1",
-    "--no-context-shift",
-    "--slots",
-    "--batch-size",
-    String(input.embedding ? input.contextTokens : 512),
-    "--ubatch-size",
-    String(input.embedding ? input.contextTokens : 256),
-    "--cache-type-k",
-    "f16",
-    "--cache-type-v",
-    "f16",
-    "--ctx-checkpoints",
-    "2",
-    "--checkpoint-min-step",
-    "0",
-    "--cache-ram",
-    "0",
-    "--log-verbosity",
-    "4",
-    "--spec-type",
-    input.speculation,
-    ...(input.embedding
-      ? ["--embedding", "--pooling", "last"]
-      : ["--reasoning-budget", String(INFERENCE_PROFILE.reasoningBudgetTokens)]),
-    ...(input.projectorPath === undefined
-      ? []
-      : [
-          "--mmproj",
-          input.projectorPath,
-          "--image-max-tokens",
-          String(INFERENCE_PROFILE.imageTokens),
-        ]),
-  ];
+interface ServerStatus {
+  ready: boolean;
+  requests: { cancelled: number };
+  active_requests: Array<{ prompt_tokens: number; generated_tokens: number }>;
+  transport: { pending: number; restarts: number; status_stale: boolean };
+  maximum_context_tokens: number;
+  memory_actual?: { allocated_bytes: number };
+}
+
+async function readStatus(handle: NativeWorkerHandle, signal: AbortSignal) {
+  const status = (await serverRequest(handle, "/status", undefined, { signal })) as ServerStatus;
+  if (
+    !status.ready ||
+    !Number.isSafeInteger(status.maximum_context_tokens) ||
+    status.maximum_context_tokens < 1 ||
+    ((localRuntime.reportsGpuAllocation || status.memory_actual !== undefined) &&
+      !Number.isSafeInteger(status.memory_actual?.allocated_bytes))
+  )
+    throw new ServerError("malformed_worker_message");
+  return status;
+}
+
+function allocation(status: ServerStatus) {
+  return {
+    ...(status.memory_actual ? { gpuMemoryBytes: status.memory_actual.allocated_bytes } : {}),
+    contextSizeTokens: Math.min(
+      INFERENCE_PROFILE.maximumContextTokens,
+      status.maximum_context_tokens,
+    ),
+  };
+}
+
+export async function trackContext(
+  handle: NativeWorkerHandle,
+  signal: AbortSignal,
+  onContext: (used: number, allocated: number) => void,
+) {
+  let lastUsed = -1;
+  while (!signal.aborted) {
+    await delay(700, undefined, { signal });
+    const status = await readStatus(handle, signal);
+    const active = status.active_requests[0];
+    if (!active || status.transport.status_stale || signal.aborted) continue;
+    const used = active.prompt_tokens + active.generated_tokens;
+    if (used === lastUsed) continue;
+    lastUsed = used;
+    onContext(used, allocation(status).contextSizeTokens);
+  }
+}
+
+async function confirmCancellation(
+  before: ServerStatus,
+  read: (signal: AbortSignal) => Promise<ServerStatus>,
+) {
+  if (
+    before.transport?.status_stale !== false ||
+    !Number.isSafeInteger(before.transport.restarts) ||
+    !Number.isSafeInteger(before.requests?.cancelled)
+  )
+    return false;
+  const signal = AbortSignal.timeout(2_000);
+  try {
+    while (true) {
+      const current = await read(signal);
+      if (current.transport.restarts !== before.transport.restarts) return false;
+      if (
+        current.transport.status_stale === false &&
+        current.transport.pending === 0 &&
+        current.requests.cancelled === before.requests.cancelled + 1
+      )
+        return true;
+      await delay(100, undefined, { signal });
+    }
+  } catch {
+    return false;
+  }
 }
 
 export async function startServer(
   launcher: NativeWorkerLauncher,
   entryPath: string,
-  input: {
-    modelPath: string;
-    memoryBudgetBytes: number;
-    contextTokens: number;
-    embedding?: boolean;
-    projectorPath?: string;
-    speculation: "none" | "ngram-mod";
-  },
+  input: ServerLaunch,
   signal: AbortSignal,
-): Promise<NativeWorkerHandle & { memory(): ServerAllocations }> {
+) {
+  const target = resolve(input.modelPath);
   const handle = await launcher.launch({
     workerEntryPath: entryPath,
     memoryBudgetBytes: input.memoryBudgetBytes,
-    readPaths: [
-      input.modelPath,
-      ...(input.projectorPath === undefined ? [] : [input.projectorPath]),
-    ],
-    serverArguments: serverArguments({ ...input, backend: launcher.gpu?.backend ?? "metal" }),
+    modelPath: target,
+    readPaths: localRuntime.readPaths(target),
+    serverArguments: serverArguments({ ...input, modelPath: target }),
   });
-  const memory = observeServerMemory(handle);
-  let ready = false;
-  let stopped = false;
-  let failure = new ServerError("worker_crash");
-  let pending = "";
-  const output = (chunk: Buffer) => {
-    pending = (pending + chunk.toString()).slice(-65_536);
-    ready ||= pending.includes("listening on unix://");
-    failure = serverFailure(pending);
-    if (ready) pending = "";
+  return waitForServer(handle, signal);
+}
+
+function residentServer(handle: NativeWorkerHandle, initial: ServerStatus) {
+  let status = initial;
+  const refresh = async (signal: AbortSignal) => {
+    status = await readStatus(handle, signal);
+    return status;
   };
-  handle.process.stdout.on("data", output);
-  handle.process.stderr.on("data", output);
-  handle.process.once("error", () => {
-    stopped = true;
+  return Object.assign(handle, {
+    memory: () => allocation(status),
+    readMemory: async (signal: AbortSignal) => allocation(await refresh(signal)),
+    confirmCancellation: () => confirmCancellation(status, refresh),
   });
-  handle.process.once("close", () => {
+}
+
+async function waitForServer(handle: NativeWorkerHandle, signal: AbortSignal) {
+  let stopped = handle.process.exitCode != null;
+  let output = "";
+  const record = (chunk: Buffer) => {
+    output = (output + chunk.toString()).slice(-8192);
+  };
+  const stop = () => {
     stopped = true;
-  });
+  };
+  handle.process.stderr.on("data", record);
+  const diagnostics = handle.engineDiagnostics ?? handle.process.stdout;
+  diagnostics.on("data", record);
+  handle.process.once("error", stop);
+  handle.process.once("close", stop);
   try {
-    while (!ready) {
+    while (true) {
       signal.throwIfAborted();
-      if (stopped) throw failure;
-      await delay(25, undefined, { signal });
+      if (stopped) throw serverFailure(output);
+      const status = await startupStatus(handle, signal);
+      if (status) return residentServer(handle, status);
+      await delay(100, undefined, { signal });
     }
-    await serverRequest(handle, "/health", undefined, { signal });
-    return Object.assign(handle, { memory });
   } catch (error) {
     await handle.dispose();
     throw error;
   } finally {
-    pending = "";
-    handle.process.stdout.off("data", output);
-    handle.process.stderr.off("data", output);
-    handle.process.stdout.resume();
-    handle.process.stderr.resume();
+    diagnostics.off("data", record).resume();
+    handle.process.stderr.off("data", record).resume();
+  }
+}
+
+async function startupStatus(handle: NativeWorkerHandle, signal: AbortSignal) {
+  if (handle.ready && !(await handle.ready())) return undefined;
+  try {
+    return await readStatus(handle, signal);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOENT" && code !== "ECONNREFUSED") throw error;
+    return undefined;
   }
 }

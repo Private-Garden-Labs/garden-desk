@@ -4,14 +4,11 @@ import {
   type InferenceProfile,
   InferenceProfileSchema,
 } from "@gardendesk/shared";
-import {
-  createWindowsInferenceRuntime,
-  InferenceWorkerClient,
-  LlamaVisionClient,
-  MacOsNativeWorkerLauncher,
-} from "@gardendesk/workers";
+import { InferenceWorkerClient, LocalVisionClient, localRuntime } from "@gardendesk/workers";
 import type { AuditLog } from "../audit/log.js";
+import type { WorkspaceScope } from "../workspace/scope.js";
 import { resolveAgentSessionCapacity, resolveInferenceHardwarePolicy } from "./hardware.js";
+import { ModelPlacementSettings } from "./model-placement.js";
 import { ModelResolver } from "./models.js";
 import { ResourceScheduler } from "./scheduler.js";
 import { InferenceSupervisor } from "./supervisor.js";
@@ -20,11 +17,9 @@ interface InferenceCompositionOptions {
   modelStoreDir: string;
   profile: InferenceProfile;
   workerEntryPath?: string;
-  inferenceHelperPath?: string;
   inferenceRuntimePath?: string;
+  inferenceHelperPath?: string;
 }
-
-type WindowsRuntime = Awaited<ReturnType<typeof createWindowsInferenceRuntime>>;
 
 function unavailableResult(message: string) {
   return {
@@ -32,46 +27,6 @@ function unavailableResult(message: string) {
     available: false,
     agentSessionCapacity: 0,
   } as const;
-}
-
-function windowsRuntimeOptions(options: InferenceCompositionOptions) {
-  const configured: Parameters<typeof createWindowsInferenceRuntime>[0] = {};
-  if (options.workerEntryPath !== undefined) configured.workerEntryPath = options.workerEntryPath;
-  if (options.inferenceHelperPath !== undefined) {
-    configured.inferenceHelperPath = options.inferenceHelperPath;
-  }
-  if (options.inferenceRuntimePath !== undefined) {
-    configured.inferenceRuntimePath = options.inferenceRuntimePath;
-  }
-  return configured;
-}
-
-async function windowsRuntime(
-  options: InferenceCompositionOptions,
-): Promise<WindowsRuntime | undefined> {
-  if (process.platform !== "win32") return undefined;
-  return await createWindowsInferenceRuntime(windowsRuntimeOptions(options));
-}
-
-function windowsRuntimeFailure(error: unknown): ReturnType<typeof unavailableResult> {
-  if (error instanceof Error && error.message === "supported_gpu_required") {
-    return unavailableResult(
-      "This computer does not have a supported local graphics configuration.",
-    );
-  }
-  throw error;
-}
-
-function hardwareProfile(
-  selected: WindowsRuntime | undefined,
-  policy: ReturnType<typeof resolveInferenceHardwarePolicy>,
-) {
-  if (selected !== undefined) return selected.hardwareProfile;
-  if (!policy.supported) throw new Error("unsupported_inference_hardware");
-  return {
-    memoryBudgetBytes: policy.memoryBudgetBytes,
-    hostMemoryReservationBytes: policy.memoryBudgetBytes,
-  };
 }
 
 export function unavailableInference(message?: string) {
@@ -92,6 +47,8 @@ export function unavailableInference(message?: string) {
         ...(message === undefined ? {} : { message }),
       };
     },
+    setModelPlacement: unsupported,
+    restartModel: unsupported,
     unloadModel: async () => false,
     async close() {},
   };
@@ -99,42 +56,38 @@ export function unavailableInference(message?: string) {
 
 export async function createInferenceService(
   options: InferenceCompositionOptions,
-  workspaceRoot: string,
+  scope: WorkspaceScope,
   audit: AuditLog,
 ) {
   const profile = InferenceProfileSchema.parse(options.profile);
-  let selectedWindowsRuntime: WindowsRuntime | undefined;
-  try {
-    selectedWindowsRuntime = await windowsRuntime(options);
-  } catch (error) {
-    return windowsRuntimeFailure(error);
-  }
   const policy = resolveInferenceHardwarePolicy(profile);
-  if (!policy.supported && selectedWindowsRuntime === undefined)
-    return unavailableResult(policy.message);
-  const selectedHardware = hardwareProfile(selectedWindowsRuntime, policy);
-  const agentSessionCapacity = resolveAgentSessionCapacity(
-    selectedHardware.hostMemoryReservationBytes,
-  );
+  if (!policy.supported) return unavailableResult(policy.message);
+  const agentSessionCapacity = resolveAgentSessionCapacity(policy.memoryBudgetBytes);
   if (agentSessionCapacity === 0)
     return unavailableResult("This computer does not have enough memory to run Garden Desk.");
   const modelResolver = await ModelResolver.open(options.modelStoreDir);
   const workerEntryPath =
-    selectedWindowsRuntime?.workerEntryPath ??
     options.workerEntryPath ??
     fileURLToPath(new URL("../../../workers/dist/inference/worker.js", import.meta.url));
-  const launcher =
-    selectedWindowsRuntime?.workerLauncher ??
-    new MacOsNativeWorkerLauncher([workspaceRoot], options.inferenceRuntimePath);
-  const vision =
-    selectedWindowsRuntime?.visionClient ?? new LlamaVisionClient(launcher, workerEntryPath);
+  const placement = await ModelPlacementSettings.open(
+    scope,
+    localRuntime.defaultPlacement(policy.memoryBudgetBytes),
+  );
+  const launcher = await localRuntime.launcher({
+    workspace: scope.root,
+    helperPath: options.inferenceHelperPath,
+    runtimePath: options.inferenceRuntimePath,
+  });
+  if (!launcher) return unavailableResult(localRuntime.unavailable);
+  const vision = new LocalVisionClient(launcher, workerEntryPath, placement.get);
   return {
     service: new InferenceSupervisor(
-      new InferenceWorkerClient(launcher, workerEntryPath),
+      new InferenceWorkerClient(launcher, workerEntryPath, placement.get),
       modelResolver,
-      new ResourceScheduler(selectedHardware.memoryBudgetBytes),
+      new ResourceScheduler(policy.memoryBudgetBytes),
       (event) => audit.append(event),
       vision,
+      placement,
     ),
     available: true,
     agentSessionCapacity,

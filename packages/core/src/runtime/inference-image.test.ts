@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 // biome-ignore lint/style/noRestrictedImports: isolated image fixtures use temporary files.
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,7 +5,7 @@ import { join } from "node:path";
 import type { AuditEventInput } from "@gardendesk/shared";
 import { FakeInferenceWorker } from "@gardendesk/workers";
 import { afterEach, describe, expect, it } from "vitest";
-import { ModelResolver } from "./models.js";
+import type { ModelResolver } from "./models.js";
 import { ResourceScheduler } from "./scheduler.js";
 import { InferenceSupervisor } from "./supervisor.js";
 
@@ -23,24 +22,11 @@ const generationInput = {
 async function modelResolver(): Promise<ModelResolver> {
   const root = await mkdtemp(join(tmpdir(), "garden-desk-image-models-"));
   roots.push(root);
-  const bytes = Buffer.from("model");
-  await writeFile(join(root, "model.gguf"), bytes);
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
-  await writeFile(
-    join(root, "installed-models.json"),
-    JSON.stringify({
-      schemaVersion: 1,
-      models: ["test-model", "test-projector"].map((modelId) => ({
-        modelId,
-        sha256,
-        byteLength: bytes.length,
-        runtimeBuild: "fake",
-        storeKey: "model.gguf",
-        installedAt: new Date().toISOString(),
-      })),
-    }),
-  );
-  return ModelResolver.open(root);
+  const path = join(root, "model.gguf");
+  await writeFile(path, "model");
+  return {
+    resolve: async () => ({ path, byteLength: 5, async dispose() {} }),
+  } as unknown as ModelResolver;
 }
 
 afterEach(async () => {

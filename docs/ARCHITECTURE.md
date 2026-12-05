@@ -1,13 +1,13 @@
 # Architecture
 
-Garden Desk V1 is released for Apple silicon macOS and Windows 11 x64. It is a local desktop agent: a person picks a folder or attaches files, asks for a result, and gets files back. Earlier plans, decision records, research, and milestone evidence are in Git history (`git show aec683a9:docs/`).
+This model release supports Apple silicon macOS and Windows x64 with NVIDIA Blackwell. It is a local desktop agent: a person picks a folder or attaches files, asks for a result, and gets files back. Earlier plans, decision records, research, and milestone evidence are in Git history (`git show aec683a9:docs/`).
 
 ## Layers
 
 ```text
 Desktop (Tauri v2, React)
   └─ Garden Desk Core (Node.js, TypeScript)
-       ├─ Inference worker (private llama.cpp server, OS sandbox)
+       ├─ Inference worker (private model server, OS sandbox)
        └─ Session microVM (no network device)
             /source            selected folder, live and read-only
             /run/attachments   attached files, immutable
@@ -15,8 +15,8 @@ Desktop (Tauri v2, React)
 ```
 
 - **Desktop.** The Rust host owns only the window, native dialogs, supervision of the exact packaged Core sidecar, and the connection to it. The webview has no shell, process, environment, network, or filesystem access. It handles opaque IDs, never host paths.
-- **Core.** Core is the only product authority. It owns folder grants, attachments, sessions, the agent loop, policy, audit, inference, worker supervision, and recovery. The desktop reaches it only over a current-user local connection: a Unix socket on macOS and a protected named pipe on Windows. There is no TCP. Core and the desktop never run as administrator.
-- **Inference worker.** Generation and encoding use separate resident llama.cpp servers, each on a private Unix socket. macOS confines each server with Seatbelt. Windows runs each server in a no-capability AppContainer inside a one-process job. They have no tools, network, credentials, or workspace.
+- **Core.** Core is the only product authority. It owns folder grants, attachments, sessions, the agent loop, policy, audit, inference, worker supervision, and recovery. The desktop reaches it only over a current-user named pipe on Windows and a private Unix socket on macOS. There is no TCP. Core and the desktop never run as administrator.
+- **Inference worker.** On macOS, Core starts Splash on a private Unix socket. The confined Python server can start the packaged native engine. On Windows, Core runs the Basalt engine and its Python server in separate single-process, no-capability AppContainer jobs and connects them with private pipes. The CPU encoder uses a separate confined process and private pipes. Neither worker can open network connections or read credentials or workspace files.
 - **MicroVM.** Each conversation gets a VM with an immutable root image. The VM has Python, Node.js, `/bin/sh`, BusyBox, and a fixed set of offline libraries, and it cannot install packages. `/workspace` is saved as a content-addressed manifest and restored after eviction or restart. Idle VMs stay in a pool sized from installed RAM.
 
 ## Agent
@@ -38,21 +38,20 @@ Desktop (Tauri v2, React)
 - Network isolation comes from the VM having no network device, not from matching commands or URLs. Do not add filters inside the VM.
 - Selected folders are never writable. Only an explicit Open or Save As crosses back to the host.
 - Guest output that enters host state is checked for schema, path, size, and hash.
-- Core makes network requests only when the user opens the Data packs page or starts a download, and only to `packs.gardendesk.ai`. A key, when saved, is the only user data sent.
+- Core downloads missing model files from catalog-pinned Hugging Face revisions. It checks the size and SHA-256 before it installs each file. Data pack requests go to `packs.gardendesk.ai`. A saved pack key goes only to that service.
 - There is no telemetry, analytics, or crash reporting. Audit records are local and hash-chained, and leave the machine only by explicit export. Besides session, folder, file, and model events, they record each tool call (name and argument hash), each answer to an agent question, each law search (jurisdiction and citations found), and each generated file, tagged with the session. A new record is checked only against the stored chain head; a full check walks the whole chain.
 - Export work record, in the session's technical details, writes a Markdown file and a matching JSON file to a folder the user picks. They list what the user asked, each step, command, and answer, the files read and written, the law consulted, and whether the audit chain verified, with its head and the session's audit rows. They never include model prompts. Each export is itself audited.
-- On Windows, one signed helper elevates once to add the current user to Hyper-V Administrators. The app stays browse-only until the next sign-in. macOS needs no administrator step.
-- On Windows, the packaged app checks its sidecar, helpers, inference runtime, and prompts against SHA-256 hashes before it starts them, and keeps the files locked against changes while it runs. The hashes come from a resource manifest. The manifest is not signed; its hash and the sidecar's hash are compiled into the desktop host. On macOS the app makes no such check and relies on the app's code signature and notarization.
 - Data at rest relies on the operating-system account and disk encryption.
 
 ## Model And Hardware
 
-- The generation model is Ternary Bonsai 2.5 27B (`PQ2_0`) with its Q8_0 image projector. The encoder is Qwen3-Embedding-0.6B. `assets/models.json` pins each file, and `assets/inference-runtime.json` pins the PrismML llama.cpp fork builds for Metal, CUDA 13.3, and AMD HIP.
-- The encoder runs on the CPU and stays loaded beside the generation model, so it does not use the GPU memory budget.
-- Packages are self-contained, so first launch downloads nothing.
-- The context cache is FP16. Core fits the context once to the inference memory budget, between 32K and 128K tokens. The server's reasoning budget is 32,768 tokens. Thinking levels are None, Medium, and Extended.
-- A Mac needs at least 16 GiB of memory. The inference budget is 10 GiB below 24 GiB and 16 GiB from 24 GiB up.
-- On Windows the worker prefers one dedicated GPU, then one integrated GPU. Either one needs at least 10.49 GB of usable memory (a 12 GB card), with a budget of up to 16 GiB. Core reserves 4 GiB of RAM for inference with a dedicated GPU and the whole budget with an integrated GPU, plus 4 GiB for the host and 1 GiB for each agent session, so 16 GB of RAM is enough with a dedicated GPU. Intel graphics are not supported.
+- On macOS, use an M3 or later chip, macOS 26.4 or later, and at least 24 GB of unified memory. Splash 1.7.6 serves Qwen4-35B-A3B (UD-Q4_K_M) with its BF16 image projector and the RadixArk DFlash2 draft.
+- Core installs each model on first use and reuses the verified files. The macOS generator and its companion files need about 36.9 GB on disk. Law search and company packs use the separate Qwen3-Embedding-0.6B CPU encoder with ONNX Runtime. Its files need about 625 MB.
+- On a Mac below 48 GB, Splash sizes its expert cache automatically (`--expert-memory auto`). From 48 GB up, it keeps all experts in RAM by default (`--expert-memory off`). The n-gram table defaults to SSD with a 256 MiB RAM cache. Technical Details saves overrides for both switches. Select **Restart to apply** to change a running model. Chat was verified on a 48 GB Mac. The 24 GB admission threshold still awaits a live hardware check.
+- On Windows, the managed 45.4 GB NVFP4 pack contains the generator, tokenizer and image encoder. The same two switches select resident or file-backed experts and SSD or RAM n-gram reads. Basalt sizes its VRAM expert cache automatically. Keep the managed model cache on an SSD for SSD reads.
+- Core and the evaluation harness select the same runtime adapter. Each adapter supplies its launcher, readable model files, placement arguments and status requirements. Both serve chat and status over a private connection.
+- The composer offers Auto (default), Off, Low, Medium, High and Extra high. Auto uses the runtime default. Both Qwen4 runtimes use High for Medium.
+- Core reserves 75% of host memory for inference. The default context limit is 65,536 tokens. During generation, Technical Details shows the prompt and generated token count for the selected run.
 
 ## Code Map
 
@@ -60,7 +59,7 @@ Desktop (Tauri v2, React)
 packages/shared    versioned contracts (Zod only)
 packages/core      workspace catalog, sessions, agent loop, daemon, policy, audit, inference
 packages/workers   inference client, microVM launchers, guest agent, guest image
-packages/desktop   Tauri and React app, packaging, Windows Hyper-V setup helper; UI in 28 languages in src/i18n, OS language by default; agent answers use the selected language
+packages/desktop   Tauri and React app, packaging; UI in 28 languages in src/i18n, OS language by default; agent answers use the selected language
 packages/cli       daemon health client
 packages/eval      fixtures, platform gates, golden tasks, model comparison
 prompts/           agent, command, skill, and system prompts
@@ -78,7 +77,6 @@ site/              website, admin, and blog; page copy in 28 languages in site/l
 - Hostile files and agent code run only in the no-network microVM. GPU inference stays host-native inside an OS sandbox.
 - Core is TypeScript on Node.js. Rust and Swift own only OS capabilities.
 - The desktop is Tauri v2 and React with a thin Rust host. This replaced an earlier Electron plan.
-- The model is Ternary Bonsai 2.5 27B on the PrismML fork. Stock llama.cpp cannot read `PQ2_0`. AMD on Windows uses HIP, not Vulkan.
 - Sampling follows the model card: temperature 1 for chat, with greedy decoding only for JSON. There is no separate output token limit.
 - Product contracts do not depend on one model family. Each model, runtime, and hardware combination is certified on its own.
 - Garden Desk is licensed Apache-2.0. Contributions use a DCO sign-off with no CLA.
@@ -90,4 +88,4 @@ None of this is active. Each item needs an owner request.
 - Document intelligence: parsing, OCR and layout, retrieval, citations, and deterministic checks.
 - Legal, accounting, and medical administration workflow packs chosen from real use.
 - An office appliance with accounts, permissions, backup, and audit.
-- Managed model downloads through a typed network broker, and Linux support.
+- Linux support.

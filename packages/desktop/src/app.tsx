@@ -41,8 +41,7 @@ import { agentSteps, desktopThinking } from "./steps.js";
 import { useChildRun } from "./use-child-run.js";
 import { useFolderFiles } from "./use-folder-files.js";
 import { useSecureWorkspace } from "./use-secure-workspace.js";
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: single desktop composition boundary.
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: single desktop composition boundary.
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity lint/complexity/noExcessiveLinesPerFunction: single desktop composition boundary.
 export function App({ api, capabilities }: { api: DesktopApi; capabilities: DesktopCapabilities }) {
   useLocale();
   const appearance = useAppearance();
@@ -277,6 +276,7 @@ export function App({ api, capabilities }: { api: DesktopApi; capabilities: Desk
         key={`${childOpen ? selectedChild.id : (state.activeSessionId ?? `new:${state.newSessionFolderId ?? "global"}`)}:${technicalDetailsOpen ? "open" : "closed"}`}
         api={api}
         model={model}
+        setModel={setModel}
         nativeActionMessage={nativeUnavailable}
         onClose={() => setTechnicalDetailsOpen(false)}
         open={technicalDetailsOpen && settingsPage === undefined}

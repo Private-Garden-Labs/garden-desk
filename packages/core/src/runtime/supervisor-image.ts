@@ -76,6 +76,7 @@ export abstract class ImageInferenceController {
     try {
       model = await this.models.resolve(input.modelId, execution.signal);
       projector = await this.models.resolve(input.projectorModelId, execution.signal);
+      this.startTimedExecution(execution, 300_000);
       const result = await this.imagePort.inspect({
         imagePath: input.imagePath,
         memoryBudgetBytes: lease.memoryBudgetBytes,
@@ -105,7 +106,6 @@ export abstract class ImageInferenceController {
     const jobId = JobIdSchema.parse(randomUUID());
     try {
       return await this.slots.runExclusive(async () => {
-        this.startTimedExecution(execution, 300_000);
         const response = await this.executeImageInspection(input, execution);
         recordInferenceAudit(this.audit, {
           operation: "vision",

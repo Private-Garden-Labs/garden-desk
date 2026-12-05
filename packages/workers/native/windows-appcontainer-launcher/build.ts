@@ -1,14 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 function run(command: string, args: string[], env: NodeJS.ProcessEnv = process.env): void {
@@ -37,72 +28,11 @@ function sign(executable: string): void {
   );
 }
 
-function hashDirectory(hash: ReturnType<typeof createHash>, root: string, directory: string): void {
-  for (const name of readdirSync(directory).sort()) {
-    const path = join(directory, name);
-    if (statSync(path).isDirectory()) hashDirectory(hash, root, path);
-    else {
-      hash.update(path.slice(root.length));
-      hash.update(readFileSync(path));
-    }
-  }
-}
-
-function dependencyFingerprint(root: string): string {
-  const hash = createHash("sha256");
-  const manifests = [
-    "pnpm-lock.yaml",
-    "packages/workers/package.json",
-    "packages/shared/package.json",
-  ];
-  for (const path of manifests) hash.update(readFileSync(join(root, path)));
-  hashDirectory(hash, root, join(root, "packages/workers/dist"));
-  hashDirectory(hash, root, join(root, "packages/shared/dist"));
-  return hash.digest("hex");
-}
-
-function deployRuntime(root: string): void {
-  const runtime = join(root, "packages/workers/.generated/windows-runtime");
-  const marker = join(runtime, ".garden-desk-dependencies");
-  const fingerprint = dependencyFingerprint(root);
-  const dependencyReady = existsSync(join(runtime, "node_modules/@gardendesk/shared"));
-  if (!dependencyReady || !existsSync(marker) || readFileSync(marker, "utf8") !== fingerprint) {
-    const pnpmCli = process.env.npm_execpath;
-    if (pnpmCli === undefined) throw new Error("pnpm must invoke the Windows runtime build.");
-    const workspaceStatePath = join(root, "node_modules/.pnpm-workspace-state-v1.json");
-    const workspaceState = existsSync(workspaceStatePath)
-      ? readFileSync(workspaceStatePath)
-      : undefined;
-    try {
-      run(
-        process.execPath,
-        [
-          pnpmCli,
-          "--filter",
-          "@gardendesk/workers",
-          "deploy",
-          "packages/workers/.generated/windows-runtime",
-          "--prod",
-          "--legacy",
-          "--force",
-          "--prefer-offline",
-          "--config.node-linker=hoisted",
-        ],
-        { ...process.env, CI: "true" },
-      );
-    } finally {
-      if (workspaceState !== undefined) writeFileSync(workspaceStatePath, workspaceState);
-    }
-  }
-  writeFileSync(marker, fingerprint);
-}
-
 if (process.platform === "win32") {
   const workspaceRoot = process.cwd();
   const root = join(workspaceRoot, "packages/workers/native/windows-appcontainer-launcher");
   const generated = join(root, ".generated");
   const target = join(generated, "target");
-  deployRuntime(workspaceRoot);
   mkdirSync(generated, { recursive: true });
   run("cargo", ["build", "--release", "--locked", "--manifest-path", join(root, "Cargo.toml")], {
     ...process.env,

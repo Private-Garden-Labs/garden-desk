@@ -15,10 +15,7 @@ const helper = join(
 );
 const images = join(repositoryRoot, "packages/workers/images");
 const modelRoot = join(repositoryRoot, "packages/eval/.generated/models");
-const inferenceRuntime = join(
-  repositoryRoot,
-  "packages/eval/.generated/inference/macos-arm64/llama-server",
-);
+const inferenceRuntime = join(repositoryRoot, "packages/eval/.generated/inference/macos-arm64");
 
 if (process.platform !== "darwin" || process.arch !== "arm64") {
   throw new Error("The M3 macOS gate requires Apple silicon.");

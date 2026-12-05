@@ -112,6 +112,32 @@ describe("M3 queued resident worker", () => {
 });
 
 describe("M3 model preparation containment", () => {
+  it("starts the inference timer after the first model download", async () => {
+    vi.useFakeTimers();
+    const models = modelResolver();
+    const resolve = models.resolve.bind(models);
+    vi.spyOn(models, "resolve").mockImplementation(async (id, signal) => {
+      vi.advanceTimersByTime(600_000);
+      return resolve(id, signal);
+    });
+    const port: InferencePort = {
+      async unload() {
+        return false;
+      },
+      async execute(execution) {
+        expect(execution.timeoutMs).toBe(300_000);
+        return success(execution);
+      },
+    };
+    const inference = new InferenceSupervisor(
+      port,
+      models,
+      new ResourceScheduler(12 * GiB),
+      () => {},
+    );
+    await inference.generate(generationInput);
+  });
+
   it("returns a fixed error when model preparation fails", async () => {
     const inference = new InferenceSupervisor(
       {

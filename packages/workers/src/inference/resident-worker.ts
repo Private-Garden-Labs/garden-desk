@@ -13,6 +13,7 @@ export interface InferenceExecution {
   timeoutMs: number;
   signal?: AbortSignal;
   reasoning?: Map<string, string>;
+  onContext?(used: number, allocated: number): void;
   onThinkingDelta?(text: string): void;
   onResponseDelta?(text: string): void;
 }
@@ -39,7 +40,7 @@ function abortCode(signal?: AbortSignal): "cancelled" | "timeout" {
 }
 
 interface PendingExchange {
-  request: Extract<InferenceWorkerRequest, { operation: "probe" }>;
+  request: Extract<InferenceWorkerRequest, { operation: "probe" | "embed" }>;
   signal: AbortSignal;
   accept(response: InferenceWorkerResponse): void;
   reject(error: Error): void;
@@ -64,6 +65,9 @@ export class ResidentWorker {
     request: PendingExchange["request"],
     signal: AbortSignal,
   ): Promise<InferenceWorkerResponse> {
+    if (this.stopped)
+      return Promise.reject(new InferenceWorkerError("worker_crash", WORKER_CRASH_MESSAGE));
+    signal.throwIfAborted();
     let frame: Buffer;
     try {
       frame = encodeInferenceRequest(request);

@@ -10,7 +10,7 @@ use std::ptr::null_mut;
 #[derive(Default)]
 pub(crate) struct GpuEnvironment {
     pub(crate) backend: Option<GpuBackend>,
-    pub(crate) device_index: Option<u32>,
+    pub(crate) device: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -69,20 +69,18 @@ fn environment(scratch: &Path, profile: &Path, gpu: GpuEnvironment) -> Vec<u16> 
         format!("SystemRoot={windows}"),
         format!("PATH={windows}\\System32"),
         "NODE_NO_WARNINGS=1".to_owned(),
-        "NODE_LLAMA_CPP_SKIP_DOWNLOAD=true".to_owned(),
-        "LLAMA_ARG_OFFLINE=1".to_owned(),
         "GARDEN_DESK_APPCONTAINER_LOCKED=1".to_owned(),
     ];
-    match (gpu.backend, gpu.device_index) {
+    match (gpu.backend, gpu.device) {
         (None, _) => {
             values.push("CUDA_VISIBLE_DEVICES=-1".to_owned());
             values.push("HIP_VISIBLE_DEVICES=-1".to_owned());
         }
-        (Some(GpuBackend::Cuda), Some(device_index)) => {
-            values.push(format!("CUDA_VISIBLE_DEVICES={device_index}"));
+        (Some(GpuBackend::Cuda), Some(device)) => {
+            values.push(format!("CUDA_VISIBLE_DEVICES={device}"));
         }
-        (Some(GpuBackend::Hip), Some(device_index)) => {
-            values.push(format!("HIP_VISIBLE_DEVICES={device_index}"));
+        (Some(GpuBackend::Hip), Some(device)) => {
+            values.push(format!("HIP_VISIBLE_DEVICES={device}"));
         }
         (Some(_), None) => {}
     }
@@ -146,7 +144,18 @@ pub(crate) fn run_sandboxed(
     sid: Pointer,
     profile: &Path,
     gpu: GpuEnvironment,
+    parent_pid: Option<u32>,
 ) -> Result<i32, Box<dyn Error>> {
+    const SYNCHRONIZE: u32 = 0x0010_0000;
+    let parent = parent_pid
+        .map(|pid| {
+            Handle::new(
+                unsafe { OpenProcess(SYNCHRONIZE, 0, pid) },
+                "parent process",
+            )
+        })
+        .transpose()?;
+    let job = job(memory_bytes)?;
     let mut capabilities = SecurityCapabilities {
         app_container_sid: sid,
         capabilities: null_mut(),
@@ -159,7 +168,6 @@ pub(crate) fn run_sandboxed(
     let information = create_process(executable, arguments, scratch, profile, gpu, &mut startup)?;
     let process = Handle::new(information.process, "sandboxed process")?;
     let thread = Handle::new(information.thread, "sandboxed process thread")?;
-    let job = job(memory_bytes)?;
     if unsafe { AssignProcessToJobObject(job.pointer(), process.pointer()) } == 0 {
         unsafe { TerminateProcess(process.pointer(), 1) };
         return Err(last_error("sandbox job assignment"));
@@ -167,7 +175,15 @@ pub(crate) fn run_sandboxed(
     if unsafe { ResumeThread(thread.pointer()) } == u32::MAX {
         return Err(last_error("sandboxed process resume"));
     }
-    unsafe { WaitForSingleObject(process.pointer(), INFINITE) };
+    let mut handles = vec![process.pointer()];
+    if let Some(parent) = &parent {
+        handles.push(parent.pointer());
+    }
+    match unsafe { WaitForMultipleObjects(handles.len() as u32, handles.as_ptr(), 0, INFINITE) } {
+        0 => {}
+        1 => return Ok(1),
+        _ => return Err(last_error("sandboxed process wait")),
+    }
     let mut exit_code = 1;
     if unsafe { GetExitCodeProcess(process.pointer(), &mut exit_code) } == 0 {
         return Err(last_error("sandboxed process exit query"));

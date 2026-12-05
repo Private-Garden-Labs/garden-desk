@@ -9,7 +9,10 @@ import {
   ThinkingLevelSchema,
 } from "@gardendesk/shared";
 import { prepareAgentModelStore } from "./agent-model-store.js";
-import { developmentInferenceWorkerEntryPath } from "./development-inference-path.js";
+import {
+  developmentAgentHelperPath,
+  developmentInferenceWorkerEntryPath,
+} from "./development-inference-path.js";
 import { preparePrompts } from "./stress-comparison-prompts.js";
 import { type Deliverable, type StressTask, stressTasks } from "./stress-comparison-tasks.js";
 import {
@@ -28,15 +31,8 @@ function argument(name: string): string | undefined {
 }
 
 const repository = process.cwd();
-const macos = process.platform === "darwin";
 const label = argument("--label") ?? INFERENCE_PROFILE.modelId;
-const runtimeDirectory =
-  argument("--runtime") ??
-  join(
-    repository,
-    "packages/eval/.generated/inference",
-    macos ? "macos-arm64" : "windows-cuda-x64",
-  );
+const runtimeDirectory = argument("--runtime");
 const imageRoot = argument("--images") ?? join(repository, "packages/workers/images");
 const outputDirectory = join(repository, "packages/eval/.generated/stress-comparison");
 const caseLimitMs = Number(argument("--case-timeout") ?? 15 * 60_000);
@@ -55,32 +51,15 @@ const tasks = stressTasks({
 async function openCore(root: string): Promise<GardenDeskCore> {
   const modelStoreDir = join(repository, "packages/eval/.generated/models");
   await prepareAgentModelStore(modelStoreDir);
-  const macosHelper = join(
-    repository,
-    "packages/workers/native/macos-vz-helper/.generated/garden-desk-vz-helper",
-  );
   return createGardenDeskCore({
     workspaceDir: join(root, "state"),
     modelStoreDir,
     profile: "auto",
     migrationDirectory: join(repository, "packages/core/src/workspace/migrations"),
     promptDirectory,
-    workerEntryPath: macos ? developmentInferenceWorkerEntryPath() : "",
-    ...(macos
-      ? {}
-      : {
-          inferenceHelperPath: join(
-            repository,
-            "packages/workers/native/windows-appcontainer-launcher/.generated/garden-desk-appcontainer-launcher.exe",
-          ),
-        }),
-    inferenceRuntimePath: join(runtimeDirectory, macos ? "llama-server" : "llama-server.exe"),
-    agentHelperPath: macos
-      ? macosHelper
-      : join(
-          repository,
-          "packages/workers/native/windows-hcs-helper/.generated/garden-desk-hcs-helper.exe",
-        ),
+    workerEntryPath: developmentInferenceWorkerEntryPath(),
+    ...(runtimeDirectory && { inferenceRuntimePath: runtimeDirectory }),
+    agentHelperPath: developmentAgentHelperPath(),
     agentImageRoot: imageRoot,
   });
 }
@@ -260,7 +239,7 @@ console.log(
     stage: "plan",
     label,
     model: INFERENCE_PROFILE.modelId,
-    runtime: runtimeDirectory,
+    runtime: runtimeDirectory ?? INFERENCE_PROFILE.runtimeBuild,
     withoutSpecialists,
     withoutReview,
     plainPrompts,

@@ -8,6 +8,7 @@ import type {
   InferenceWorkerRequest,
   InferenceWorkerResponse,
   JobId,
+  ModelPlacement,
   ModelRuntimeStatus,
   RequestId,
   StructuredGenerationRequest,
@@ -55,6 +56,7 @@ export interface InferenceExecution {
   memoryBudgetBytes: number;
   timeoutMs: number;
   signal?: AbortSignal;
+  onContext?(used: number, allocated: number): void;
   onThinkingDelta?(text: string): void;
   onResponseDelta?(text: string): void;
 }
@@ -62,6 +64,8 @@ export interface InferenceExecution {
 export interface InferencePort {
   execute(execution: InferenceExecution): Promise<InferenceWorkerResponse>;
   unload(): Promise<boolean>;
+  residentPlacement?(): ModelPlacement | undefined;
+  restart?(signal: AbortSignal): Promise<boolean>;
 }
 
 export interface ImageInspectionInput {
@@ -87,6 +91,7 @@ export interface ImageInferencePort {
 
 export interface InferenceStreamCallbacks {
   reasoning?: Map<string, string>;
+  onContext?(used: number, allocated: number): void;
   onThinkingDelta?(text: string): void;
   onResponseDelta?(text: string): void;
 }

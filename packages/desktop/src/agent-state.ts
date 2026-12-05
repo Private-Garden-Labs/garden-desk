@@ -72,8 +72,8 @@ export function applyAgentSnapshot(state: DesktopState, snapshot: AgentRunSnapsh
     thinking: snapshot.thinking,
     thinkingBySession,
     question: working ? snapshot.question : null,
-    contextUsedTokens: snapshot.contextUsedTokens ?? state.contextUsedTokens,
-    contextAllocatedTokens: snapshot.contextAllocatedTokens ?? state.contextAllocatedTokens,
+    contextUsedTokens: snapshot.contextUsedTokens,
+    contextAllocatedTokens: snapshot.contextAllocatedTokens,
     artifacts: [
       ...state.artifacts,
       ...snapshot.artifacts.filter((item) => !knownArtifacts.has(item.id)),

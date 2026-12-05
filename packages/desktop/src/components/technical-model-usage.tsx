@@ -1,10 +1,11 @@
-import type { ModelRuntimeStatus } from "@gardendesk/shared";
-import { t } from "../i18n/index.js";
+import { INFERENCE_PROFILE, type ModelRuntimeStatus } from "@gardendesk/shared";
+import { currentLocale, t } from "../i18n/index.js";
 import { contextMeter, gpuMemoryUsage } from "../model-usage.js";
 
 function formatTokens(tokens: number): string {
-  if (tokens < 1_000) return String(tokens);
-  return `${Number((tokens / 1_000).toFixed(1))}K`;
+  return tokens >= 1024 && tokens % 1024 === 0
+    ? `${tokens / 1024}K`
+    : tokens.toLocaleString(currentLocale());
 }
 
 function gpuLabel(usage: ReturnType<typeof gpuMemoryUsage>): string {
@@ -65,18 +66,15 @@ export function TechnicalModelUsage({
 }) {
   const gpuMemory = gpuMemoryUsage(model);
   const meter = contextMeter(contextUsedTokens, contextAllocatedTokens, model);
-  const allocated = contextAllocatedTokens ?? model.contextSizeTokens;
+  const allocated =
+    contextAllocatedTokens ?? model.contextSizeTokens ?? INFERENCE_PROFILE.defaultContextTokens;
   return (
     <>
       <GpuMemoryLine usage={gpuMemory} />
       {meter === undefined ? (
         <tr>
           <th scope="row">{t("usage.context")}</th>
-          <td>
-            {allocated === undefined
-              ? t("usage.notAvailable")
-              : t("usage.contextOf", { tokens: formatTokens(allocated) })}
-          </td>
+          <td>{formatTokens(allocated)}</td>
         </tr>
       ) : (
         <ContextMeterRow meter={meter} />

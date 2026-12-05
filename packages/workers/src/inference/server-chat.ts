@@ -4,6 +4,7 @@ import type {
   InferencePerformance,
   StructuredGenerationRequest,
 } from "@gardendesk/shared";
+import { INFERENCE_PROFILE } from "@gardendesk/shared";
 import type { NativeWorkerHandle } from "../native/launcher.js";
 import { ServerError, serverRequest } from "./server-http.js";
 
@@ -138,19 +139,18 @@ export async function completeChat(
   await serverRequest(
     handle,
     "/v1/chat/completions",
-    { ...body, stream: true, stream_options: { include_usage: true }, cache_prompt: true },
+    {
+      ...body,
+      model: INFERENCE_PROFILE.serverModel,
+      stream: true,
+      stream_options: { include_usage: true },
+    },
     {
       signal,
       onEvent: (event) => appendEvent(reply, event as ChatEvent, streams),
     },
   );
   return result(reply, streams, began);
-}
-
-function thinkingOptions(request: ChatGenerationRequest | StructuredGenerationRequest) {
-  if (request.operation === "generate") return { preserve_thinking: false };
-  if (request.thinking === "none") return { preserve_thinking: false, enable_thinking: false };
-  return { preserve_thinking: false, reasoning_effort: request.thinking };
 }
 
 const THINKING_SAMPLING = { top_p: 0.95, top_k: 20, min_p: 0, presence_penalty: 0 };
@@ -173,8 +173,10 @@ export function chatBody(
         : [{ role: "user", content: request.prompt }],
     max_tokens: request.maxTokens,
     ...sampling(request),
-    repeat_penalty: 1,
-    chat_template_kwargs: thinkingOptions(request),
+    ...(request.operation === "chat" && request.thinking === "auto"
+      ? {}
+      : { reasoning_effort: request.operation === "generate" ? "none" : request.thinking }),
+    preserve_thinking: false,
     ...(request.operation === "generate" || request.jsonSchema !== undefined
       ? {
           response_format: {

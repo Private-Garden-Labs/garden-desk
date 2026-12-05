@@ -36,12 +36,16 @@ const RedistributionSchema = z
     });
   });
 
+const ModelFilePathSchema = z
+  .string()
+  .regex(/^(?:[A-Za-z0-9][A-Za-z0-9_.-]*\/)*[A-Za-z0-9][A-Za-z0-9_.-]*$/u);
+
 const ModelSourceSchema = z
   .object({
     host: z.literal("huggingface.co"),
     repository: z.string().regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u),
     revision: z.string().regex(/^[a-f0-9]{40}$/u),
-    file: z.string().regex(/^[A-Za-z0-9_.-]+$/u),
+    file: ModelFilePathSchema,
   })
   .strict();
 
@@ -49,7 +53,15 @@ export const ModelAssetSchema = z
   .object({
     id: ModelIdSchema,
     family: z.string().min(1),
-    role: z.enum(["generation", "embedding", "multimodal_projector"]),
+    role: z.enum([
+      "generation",
+      "embedding",
+      "multimodal_projector",
+      "generation_shard",
+      "draft",
+      "tokenizer",
+    ]),
+    bundlePath: ModelFilePathSchema,
     companionFor: ModelIdSchema.optional(),
     source: ModelSourceSchema,
     byteLength: z.number().int().positive(),
@@ -89,29 +101,18 @@ export const ModelManifestSchema = z
     }
   });
 
-export const InstalledModelIdentitySchema = z
-  .object({
-    modelId: ModelIdSchema,
-    sha256: Sha256Schema,
-    byteLength: z.number().int().positive(),
-    runtimeBuild: z.string().min(1),
-    storeKey: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/u),
-    installedAt: z.iso.datetime(),
-  })
-  .strict();
-
-export const InstalledModelStoreSchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    models: z.array(InstalledModelIdentitySchema),
-  })
-  .strict();
+export const ModelPlacementSchema = z.object({
+  expertsInRam: z.boolean(),
+  ngramOnSsd: z.boolean(),
+});
+export type ModelPlacement = z.infer<typeof ModelPlacementSchema>;
 
 export const ModelRuntimeStatusSchema = z.object({
   modelId: ModelIdSchema,
   name: z.string().min(1),
   state: z.enum(["unsupported", "unloaded", "loading", "ready", "busy"]),
   thinkingSupported: z.boolean(),
+  placement: ModelPlacementSchema.extend({ restartRequired: z.boolean() }).optional(),
   message: z.string().min(1).optional(),
   memoryBudgetBytes: z.number().int().positive().optional(),
   cpuRamBytes: z.number().int().nonnegative().optional(),
@@ -126,6 +127,4 @@ export const ModelRuntimeStatusSchema = z.object({
 export type ModelRedistributionStatus = z.infer<typeof ModelRedistributionStatusSchema>;
 export type ModelAsset = z.infer<typeof ModelAssetSchema>;
 export type ModelManifest = z.infer<typeof ModelManifestSchema>;
-export type InstalledModelIdentity = z.infer<typeof InstalledModelIdentitySchema>;
-export type InstalledModelStore = z.infer<typeof InstalledModelStoreSchema>;
 export type ModelRuntimeStatus = z.infer<typeof ModelRuntimeStatusSchema>;

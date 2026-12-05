@@ -46,7 +46,7 @@ export async function runGuestProgram(
     const path = join(root, "program.py");
     await writeFile(path, await script((await realpath(root)).replaceAll("\\", "/")));
     try {
-      const result = await run(process.platform === "win32" ? "python" : "python3", [path], {
+      const result = await run("python3", [path], {
         env: { ...process.env, PYTHONIOENCODING: "utf-8" },
       });
       return { code: 0, stderr: result.stderr, stdout: result.stdout.replaceAll("\r\n", "\n") };
