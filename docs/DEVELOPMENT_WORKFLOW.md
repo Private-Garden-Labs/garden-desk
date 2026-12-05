@@ -8,7 +8,7 @@ On an M3 or later Mac with macOS 26.4 or later, run `bash setup.sh`. Setup insta
 
 On Windows x64 with Hyper-V and an NVIDIA Blackwell GPU (compute capability 12.0), run `.\setup.ps1`. Building Basalt requires an x64 Visual Studio developer shell, CMake, Ninja, and CUDA Toolkit 13.0 Update 2. Setup can reuse the verified build in `../run-llm/bin`. Source and dependency hashes are pinned in `assets/windows-basalt-runtime.json`. The portable app includes its runtime and keeps downloaded model weights in the managed cache.
 
-Later, `pnpm dev` or `pnpm start` runs `pnpm desktop:dev`. Run setup again when dependencies or required assets change. The development terminal shows WebView and Core output. That output is not stored and must never include prompts, messages, tool payloads, reasoning, or file contents.
+To start the app again, run `pnpm.cmd dev` in Windows PowerShell or `pnpm dev` on macOS. Use `pnpm.cmd` for other pnpm commands in PowerShell when script execution is disabled. Run setup again when dependencies or required assets change. The development terminal shows WebView and Core output. That output is not stored and must never include prompts, messages, tool payloads, reasoning, or file contents.
 
 ## Make A Change
 
