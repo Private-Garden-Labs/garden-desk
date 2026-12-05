@@ -30,7 +30,6 @@ export const INFERENCE_PROFILE = {
   minimumContextTokens: 32_768,
   defaultContextTokens: 65_536,
   maximumContextTokens: 131_072,
-  imageContextTokens: 8_192,
   imageTokens: 2_048,
   minimumMacMemoryBytes: 24 * 1024 ** 3,
 } as const;

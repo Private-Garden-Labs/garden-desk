@@ -7,6 +7,7 @@ import {
   type ModelPlacement,
 } from "@gardendesk/shared";
 import { NativeWorkerLaunchError, type NativeWorkerLauncher } from "../native/launcher.js";
+import { inspectServerImage, type VisionExecution } from "../vision/client.js";
 import { recordDevelopmentHostFailure } from "./development-diagnostics.js";
 import { waitForDevelopmentHostRecord } from "./development-host-record-wait.js";
 import {
@@ -183,9 +184,22 @@ export class InferenceWorkerClient {
     }
   }
 
+  async inspect(input: VisionExecution): Promise<{ text: string }> {
+    input.signal.throwIfAborted();
+    if (this.busy) throw new InferenceWorkerError("worker_crash", "Inference worker is busy.");
+    this.busy = true;
+    try {
+      const request = { operation: "chat", contextSize: "auto" } as const;
+      const resident = await this.prepare(input, request, input.signal);
+      return await inspectServerImage(resident.handle, input);
+    } finally {
+      this.busy = false;
+    }
+  }
+
   private async prepare(
-    execution: InferenceExecution,
-    request: ModelRequest,
+    execution: Pick<InferenceExecution, "modelPath" | "memoryBudgetBytes">,
+    request: Pick<ModelRequest, "operation" | "contextSize">,
     signal: AbortSignal,
   ): Promise<ResidentServer> {
     const modelPath = execution.modelPath;

@@ -4,7 +4,7 @@ import {
   type InferenceProfile,
   InferenceProfileSchema,
 } from "@gardendesk/shared";
-import { InferenceWorkerClient, LocalVisionClient, localRuntime } from "@gardendesk/workers";
+import { InferenceWorkerClient, localRuntime } from "@gardendesk/workers";
 import type { AuditLog } from "../audit/log.js";
 import type { WorkspaceScope } from "../workspace/scope.js";
 import { resolveAgentSessionCapacity, resolveInferenceHardwarePolicy } from "./hardware.js";
@@ -79,14 +79,14 @@ export async function createInferenceService(
     runtimePath: options.inferenceRuntimePath,
   });
   if (!launcher) return unavailableResult(localRuntime.unavailable);
-  const vision = new LocalVisionClient(launcher, workerEntryPath, placement.get);
+  const worker = new InferenceWorkerClient(launcher, workerEntryPath, placement.get);
   return {
     service: new InferenceSupervisor(
-      new InferenceWorkerClient(launcher, workerEntryPath, placement.get),
+      worker,
       modelResolver,
       new ResourceScheduler(policy.memoryBudgetBytes),
       (event) => audit.append(event),
-      vision,
+      worker,
       placement,
     ),
     available: true,

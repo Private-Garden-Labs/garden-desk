@@ -81,8 +81,7 @@ export interface ImageInferenceExecution {
   modelPath: string;
   projectorPath: string;
   prompt: string;
-  signal?: AbortSignal;
-  timeoutMs: number;
+  signal: AbortSignal;
 }
 
 export interface ImageInferencePort {

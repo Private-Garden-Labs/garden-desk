@@ -99,7 +99,7 @@ export class InferenceSupervisor extends ImageInferenceController implements Inf
     });
     return response;
   }
-  private async prepareModel(
+  protected async prepareModel(
     modelId: string,
     operation: InferenceDiagnosticOperation,
     signal: AbortSignal,

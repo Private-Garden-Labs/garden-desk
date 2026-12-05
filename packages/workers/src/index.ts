@@ -32,4 +32,3 @@ export { NativeWorkerLaunchError } from "./native/launcher.js";
 export { MacOsNativeWorkerLauncher } from "./native/macos.js";
 export { WindowsNativeWorkerLauncher } from "./native/windows.js";
 export type { VisionExecution } from "./vision/client.js";
-export { LocalVisionClient } from "./vision/client.js";
