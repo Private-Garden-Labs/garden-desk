@@ -4,11 +4,7 @@ import {
   type InferenceProfile,
   InferenceProfileSchema,
 } from "@gardendesk/shared";
-import {
-  InferenceWorkerClient,
-  MacOsNativeWorkerLauncher,
-  SplashVisionClient,
-} from "@gardendesk/workers";
+import { InferenceWorkerClient, LocalVisionClient, localRuntime } from "@gardendesk/workers";
 import type { AuditLog } from "../audit/log.js";
 import type { WorkspaceScope } from "../workspace/scope.js";
 import { resolveAgentSessionCapacity, resolveInferenceHardwarePolicy } from "./hardware.js";
@@ -22,6 +18,7 @@ interface InferenceCompositionOptions {
   profile: InferenceProfile;
   workerEntryPath?: string;
   inferenceRuntimePath?: string;
+  inferenceHelperPath?: string;
 }
 
 function unavailableResult(message: string) {
@@ -73,8 +70,13 @@ export async function createInferenceService(
     options.workerEntryPath ??
     fileURLToPath(new URL("../../../workers/dist/inference/worker.js", import.meta.url));
   const placement = await ModelPlacementSettings.open(scope);
-  const launcher = new MacOsNativeWorkerLauncher([scope.root], options.inferenceRuntimePath);
-  const vision = new SplashVisionClient(launcher, workerEntryPath, placement.get);
+  const launcher = await localRuntime.launcher({
+    workspace: scope.root,
+    helperPath: options.inferenceHelperPath,
+    runtimePath: options.inferenceRuntimePath,
+  });
+  if (!launcher) return unavailableResult(localRuntime.unavailable);
+  const vision = new LocalVisionClient(launcher, workerEntryPath, placement.get);
   return {
     service: new InferenceSupervisor(
       new InferenceWorkerClient(launcher, workerEntryPath, placement.get),

@@ -28,6 +28,7 @@ interface LaunchOptions {
   agentHelperPath: string | undefined;
   agentImageRoot: string | undefined;
   inferenceRuntimePath: string | undefined;
+  inferenceHelperPath: string | undefined;
   migrationDirectory: string | undefined;
   modelStoreDir: string;
   parentPid: number | undefined;
@@ -35,6 +36,7 @@ interface LaunchOptions {
   profile: "auto" | "local16";
   readyFile: string | undefined;
   sessionsOnly: boolean;
+  windowsPipeGuardPath: string | undefined;
   workerEntryPath: string | undefined;
   workspaceDir: string;
 }
@@ -50,6 +52,7 @@ function launchOptions(args: string[]): LaunchOptions {
   return {
     agentHelperPath: argument(args, "--agent-helper", false),
     agentImageRoot: argument(args, "--agent-image-root", false),
+    inferenceHelperPath: argument(args, "--inference-helper", false),
     inferenceRuntimePath: argument(args, "--inference-runtime", false),
     migrationDirectory: argument(args, "--migration-directory", false),
     modelStoreDir,
@@ -58,6 +61,7 @@ function launchOptions(args: string[]): LaunchOptions {
     profile,
     readyFile: argument(args, "--ready-file", false),
     sessionsOnly: args.includes("--sessions-only"),
+    windowsPipeGuardPath: argument(args, "--windows-pipe-guard", false),
     workerEntryPath: argument(args, "--worker-entry", false),
     workspaceDir,
   };
@@ -75,6 +79,8 @@ function coreOptions(options: LaunchOptions): GardenDeskCoreOptions {
   }
   if (options.promptDirectory !== undefined) configured.promptDirectory = options.promptDirectory;
   if (options.workerEntryPath !== undefined) configured.workerEntryPath = options.workerEntryPath;
+  if (options.inferenceHelperPath !== undefined)
+    configured.inferenceHelperPath = options.inferenceHelperPath;
   if (options.inferenceRuntimePath !== undefined) {
     configured.inferenceRuntimePath = options.inferenceRuntimePath;
   }
@@ -93,7 +99,11 @@ function openCore(options: LaunchOptions) {
 async function startServer(args: string[]): Promise<void> {
   const options = launchOptions(args);
   const core = await openCore(options);
-  const daemon = await startDaemon(core, options.workspaceDir);
+  const daemon = await startDaemon(core, options.workspaceDir, {
+    ...(options.windowsPipeGuardPath === undefined
+      ? {}
+      : { windowsPipeGuardPath: options.windowsPipeGuardPath }),
+  });
   let stopParentMonitor: () => void = () => undefined;
   let shutdownPromise: Promise<void> | undefined;
   function shutdown(): Promise<void> {

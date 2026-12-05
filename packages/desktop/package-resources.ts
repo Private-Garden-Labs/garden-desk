@@ -10,6 +10,7 @@ import { installRuntimeResources } from "./package-image-resources.js";
 import { reportDevelopmentResourceStage } from "./src/dev-resource-progress.js";
 import { packagedMigrationNames } from "./src/package-resource-contract.js";
 import type { ResourceHashes } from "./src/resource-hashes.js";
+import { installWindowsSetupHelper } from "./windows-setup-resource.js";
 
 const desktopRoot = fileURLToPath(new URL(".", import.meta.url));
 const repositoryRoot = resolve(desktopRoot, "../..");
@@ -47,8 +48,8 @@ async function sha256(path: string): Promise<string> {
 async function installAgentImage(): Promise<
   Pick<ResourceHashes, "agentKernel" | "agentInitramfs">
 > {
-  const architecture = "aarch64";
-  const kernelName = "Image";
+  const architecture = process.platform === "win32" ? "x86_64" : "aarch64";
+  const kernelName = process.platform === "win32" ? "bzImage" : "Image";
   reportDevelopmentResourceStage("agentImage");
   const imageSource = join(repositoryRoot, "packages/workers/images");
   const imageDestination = join(workerResourcesRoot, "images");
@@ -105,6 +106,61 @@ async function installMacAgentResources(): Promise<
   };
 }
 
+async function installWindowsAgentResources(): Promise<
+  Pick<ResourceHashes, "agentHelper" | "agentHelperSignature" | "agentKernel" | "agentInitramfs">
+> {
+  reportDevelopmentResourceStage("agentHelper");
+  runPnpm(["workers:windows:build"]);
+  await mkdir(workerResourcesRoot, { recursive: true });
+  const helper = join(workerResourcesRoot, "garden-desk-hcs-helper.exe");
+  await copyFile(
+    join(workersNativeRoot, "windows-hcs-helper/.generated/garden-desk-hcs-helper.exe"),
+    helper,
+  );
+  const agentHelperSignature = signExecutable(helper);
+  return {
+    agentHelper: await sha256(helper),
+    agentHelperSignature,
+    ...(await installAgentImage()),
+  };
+}
+
+async function installWindowsInferenceHelper(
+  destinationRoot: string,
+): Promise<Pick<ResourceHashes, "inferenceHelper" | "inferenceHelperSignature">> {
+  reportDevelopmentResourceStage("inferenceIsolation");
+  runPnpm(["workers:windows-native:build"]);
+  const helper = join(destinationRoot, "garden-desk-appcontainer-launcher.exe");
+  await copyFile(
+    join(
+      workersNativeRoot,
+      "windows-appcontainer-launcher/.generated/garden-desk-appcontainer-launcher.exe",
+    ),
+    helper,
+  );
+  const inferenceHelperSignature = signExecutable(helper);
+  return {
+    inferenceHelper: await sha256(helper),
+    inferenceHelperSignature,
+  };
+}
+
+async function installWindowsPipeGuard(): Promise<string> {
+  reportDevelopmentResourceStage("currentUserTransport");
+  runPnpm(["core:windows-pipe-guard:build"]);
+  const pipeGuard = join(resourcesRoot, "garden-desk-pipe-guard.exe");
+  await copyFile(
+    join(
+      repositoryRoot,
+      "packages/core/native",
+      "windows-pipe-guard/.generated/garden-desk-pipe-guard.exe",
+    ),
+    pipeGuard,
+  );
+  signExecutable(pipeGuard);
+  return await sha256(pipeGuard);
+}
+
 export async function installResources(
   identity: { executableSha256: string; signingMode: string },
   targetTriple: string,
@@ -121,7 +177,21 @@ export async function installResources(
   }
   const productBuild = !process.argv.includes("--check");
   if (productBuild) await installRuntimeResources(inferenceRoot);
-  const productResources = productBuild ? await installMacAgentResources() : {};
+  const productResources = !productBuild
+    ? {}
+    : process.platform === "win32"
+      ? {
+          windowsPipeGuard: await installWindowsPipeGuard(),
+          ...(await installWindowsInferenceHelper(inferenceRoot)),
+          ...(await installWindowsAgentResources()),
+          ...(await installWindowsSetupHelper({
+            build: () => runPnpm(["desktop:windows-hyper-v-setup:build"]),
+            repositoryRoot,
+            resourcesRoot,
+            sha256,
+          })),
+        }
+      : await installMacAgentResources();
   await writePackageIdentity(resourcesRoot, {
     schemaVersion: 1,
     targetTriple,

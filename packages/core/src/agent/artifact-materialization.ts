@@ -42,6 +42,7 @@ async function writeOwnerOnly(path: string, bytes: Uint8Array): Promise<void> {
 }
 
 async function syncDirectory(path: string): Promise<void> {
+  if (process.platform === "win32") return;
   const handle = await open(path, constants.O_RDONLY);
   try {
     await handle.sync();

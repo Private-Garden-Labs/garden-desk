@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -17,15 +19,20 @@ mod drop_commands;
 mod folder_commands;
 mod law_commands;
 mod model_commands;
+mod package_integrity;
 mod question_commands;
 mod session_commands;
 mod skill_commands;
+mod windows_setup;
+#[cfg(windows)]
+mod windows_setup_windows;
 
 pub(crate) struct CoreBridge {
     child: Mutex<Option<CommandChild>>,
     exited: Arc<AtomicBool>,
-    endpoint: String,
+    transport: core_transport::Transport,
     next_id: AtomicU64,
+    _package_locks: package_integrity::PackageLocks,
 }
 
 #[cfg(debug_assertions)]
@@ -62,6 +69,8 @@ impl CoreBridge {
         let workspace = data_root.join("state");
         let ready_file = data_root.join("core.ready");
         let core_resources = resource_root.join("resources/core");
+        let package_locks =
+            package_integrity::lock_packaged_runtime(&resource_root, &core_resources)?;
         fs::create_dir_all(&workspace).map_err(|error| error.to_string())?;
         remove_stale_ready_file(&ready_file)?;
 
@@ -89,6 +98,8 @@ impl CoreBridge {
             .args(arguments);
         #[cfg(target_os = "macos")]
         let command = command.env("NODE_OPTIONS", "--jitless");
+        #[cfg(windows)]
+        let command = command.set_process_group(true);
         let (mut events, child) = command.spawn().map_err(|error| error.to_string())?;
         let exited = Arc::new(AtomicBool::new(false));
         let terminated = exited.clone();
@@ -104,8 +115,9 @@ impl CoreBridge {
         Ok(Self {
             child: Mutex::new(Some(child)),
             exited,
-            endpoint,
+            transport: core_transport::Transport::new(endpoint, &core_resources),
             next_id: AtomicU64::new(1),
+            _package_locks: package_locks,
         })
     }
 
@@ -127,8 +139,9 @@ impl CoreBridge {
             "protocolVersion": 1,
         });
         let read_timeout = Duration::from_secs(if method == "model.restart" { 310 } else { 5 });
-        let response =
-            core_transport::exchange(&self.endpoint, &format!("{request}\n"), read_timeout)?;
+        let response = self
+            .transport
+            .exchange(&format!("{request}\n"), read_timeout)?;
         let envelope: Value =
             serde_json::from_slice(&response).map_err(|error| error.to_string())?;
         if let Some(error) = envelope.get("error") {
@@ -266,6 +279,8 @@ fn main() {
             skill_commands::set_skill_enabled,
             skill_commands::skill_locations,
             skill_commands::write_skill,
+            windows_setup::secure_workspace_status,
+            windows_setup::configure_secure_workspace,
             commands::start_agent,
             model_commands::unload_model,
         ])

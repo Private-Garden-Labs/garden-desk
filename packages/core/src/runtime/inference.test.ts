@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstat, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type AuditEventInput, INFERENCE_PROFILE } from "@gardendesk/shared";
@@ -60,16 +60,22 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
+it("repairs a corrupt read-only model file", async () => {
+  const resolver = await modelResolver();
+  const { path } = await resolver.resolve(INFERENCE_PROFILE.modelId);
+  await chmod(path, 0o600);
+  await writeFile(path, "wrong");
+  await chmod(path, 0o400);
+  await resolver.resolve(INFERENCE_PROFILE.modelId);
+  expect(await readFile(path, "utf8")).toBe("model");
+  expect((await lstat(path)).mode & 0o222).toBe(0);
+});
+
 describe("M2 inference orchestration", () => {
   it("resolves approved models, enforces profile memory, and audits generation", async () => {
     const events: AuditEventInput[] = [];
-    const supervisor = new InferenceSupervisor(
-      new FakeInferenceWorker(),
-      await modelResolver(),
-      new ResourceScheduler(12 * GiB),
-      (event) => events.push(event),
-    );
-    const result = await supervisor.generate(generationInput);
+    const inference = await supervisor(new FakeInferenceWorker(), events);
+    const result = await inference.generate(generationInput);
     expect(result.value).toEqual({ result: "ready" });
     expect(result.memory.budgetBytes).toBe(12 * 1024 * 1024 * 1024);
     expect(events).toMatchObject([{ type: "inference.generate", outcome: "succeeded" }]);
@@ -87,8 +93,8 @@ describe("M2 inference orchestration", () => {
   it("reuses the verified model files after restart without a network request", async () => {
     const resolver = await modelResolver();
     const staged = await resolver.resolve(INFERENCE_PROFILE.modelId);
-    expect(fetch).toHaveBeenCalledTimes(5);
-    expect((await lstat(staged.path)).mode & 0o777).toBe(0o400);
+    expect(fetch).toHaveBeenCalledTimes(process.platform === "win32" ? 1 : 5);
+    expect((await lstat(staged.path)).mode & 0o222).toBe(0);
     await staged.dispose();
     vi.mocked(fetch).mockImplementation(() => {
       throw new Error("offline");
@@ -99,7 +105,7 @@ describe("M2 inference orchestration", () => {
     const cached = await reopened.resolve(INFERENCE_PROFILE.modelId);
     expect(cached.path).toBe(staged.path);
     expect(await readFile(cached.path, "utf8")).toBe("model");
-    expect(fetch).toHaveBeenCalledTimes(5);
+    expect(fetch).toHaveBeenCalledTimes(process.platform === "win32" ? 1 : 5);
   });
 
   it("keeps the CPU encoder beside the full generation reservation", () => {

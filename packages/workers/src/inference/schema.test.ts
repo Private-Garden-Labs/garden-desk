@@ -4,8 +4,8 @@ import {
   StructuredGenerationRequestSchema,
 } from "@gardendesk/shared";
 import { describe, expect, it } from "vitest";
+import { runtimeAdapters, serverArguments } from "./runtime-adapter.js";
 import { chatBody } from "./server-chat.js";
-import { serverArguments } from "./server-runtime.js";
 
 const request = {
   protocolVersion: 2,
@@ -48,13 +48,12 @@ it("sends the selected thinking level as the reasoning effort without a thinking
       temperature: 0,
       thinking,
     });
-  expect(chatBody(chat("medium"), {})).toMatchObject({
-    preserve_thinking: false,
-    reasoning_effort: "medium",
-  });
-  for (const thinking of ["medium", "xhigh", "none"] as const)
-    expect(Object.keys(chatBody(chat(thinking), {}))).not.toContain("thinking_budget_tokens");
-  expect(chatBody(chat("none"), {}).reasoning_effort).toBe("none");
+  expect(chatBody(chat("auto"), {})).not.toHaveProperty("reasoning_effort");
+  for (const thinking of ["none", "low", "medium", "high", "xhigh"] as const) {
+    const body = chatBody(chat(thinking), {});
+    expect(body).toMatchObject({ preserve_thinking: false, reasoning_effort: thinking });
+    expect(body).not.toHaveProperty("thinking_budget_tokens");
+  }
 });
 
 it("uses the model card sampling values", () => {
@@ -98,8 +97,15 @@ it("applies the two saved memory settings independently", () => {
     [{ expertsInRam: true, ngramOnSsd: false }, "off", "off"],
     [{ expertsInRam: false, ngramOnSsd: false }, "auto", "off"],
   ] as const) {
-    const args = serverArguments(placement ? { ...input, placement } : input);
+    const launch = placement ? { ...input, placement } : input;
+    const args = serverArguments(launch, runtimeAdapters.splash);
     expect(args[args.indexOf("--expert-memory") + 1]).toBe(experts);
     expect(args[args.indexOf("--ple-memory") + 1]).toBe(table);
+    const basalt = serverArguments(launch, runtimeAdapters.basalt);
+    expect(basalt.includes("--resident-cpu-experts")).toBe(placement?.expertsInRam ?? true);
+    expect(basalt[basalt.indexOf("--expert-cache") + 1]).toBe("auto");
+    expect(basalt[basalt.indexOf("--ple-io") + 1]).toBe(
+      (placement?.ngramOnSsd ?? true) ? "direct" : "ram",
+    );
   }
 });

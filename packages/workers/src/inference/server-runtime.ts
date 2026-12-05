@@ -1,65 +1,35 @@
-import { dirname, join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import {
-  DEFAULT_MODEL_PLACEMENT,
-  INFERENCE_PROFILE,
-  type ModelPlacement,
-} from "@gardendesk/shared";
+import { INFERENCE_PROFILE } from "@gardendesk/shared";
 import type { NativeWorkerHandle, NativeWorkerLauncher } from "../native/launcher.js";
+import { localRuntime, type ServerLaunch, serverArguments } from "./runtime-adapter.js";
 import { ServerError, serverFailure, serverRequest } from "./server-http.js";
 
-export interface SplashLaunch {
-  modelPath: string;
-  memoryBudgetBytes: number;
-  contextTokens: number | "auto";
-  placement?: ModelPlacement;
-}
-
-export function serverArguments(input: SplashLaunch): string[] {
-  const placement = input.placement ?? DEFAULT_MODEL_PLACEMENT;
-  return [
-    "--model",
-    INFERENCE_PROFILE.serverModel,
-    "--expert-memory",
-    placement.expertsInRam ? "off" : "auto",
-    "--ple-memory",
-    placement.ngramOnSsd ? "256M" : "off",
-    "--max-memory",
-    String(input.memoryBudgetBytes),
-    "--max-context",
-    String(
-      input.contextTokens === "auto" ? INFERENCE_PROFILE.defaultContextTokens : input.contextTokens,
-    ),
-    "--max-concurrent-requests",
-    "1",
-    "--no-webui",
-  ];
-}
-
-interface SplashStatus {
+interface ServerStatus {
   ready: boolean;
   requests: { cancelled: number };
   active_requests: Array<{ prompt_tokens: number; generated_tokens: number }>;
   transport: { pending: number; restarts: number; status_stale: boolean };
   maximum_context_tokens: number;
-  memory_actual: { allocated_bytes: number };
+  memory_actual?: { allocated_bytes: number };
 }
 
 async function readStatus(handle: NativeWorkerHandle, signal: AbortSignal) {
-  const status = (await serverRequest(handle, "/status", undefined, { signal })) as SplashStatus;
+  const status = (await serverRequest(handle, "/status", undefined, { signal })) as ServerStatus;
   if (
     !status.ready ||
     !Number.isSafeInteger(status.maximum_context_tokens) ||
     status.maximum_context_tokens < 1 ||
-    !Number.isSafeInteger(status.memory_actual?.allocated_bytes)
+    ((localRuntime.reportsGpuAllocation || status.memory_actual !== undefined) &&
+      !Number.isSafeInteger(status.memory_actual?.allocated_bytes))
   )
     throw new ServerError("malformed_worker_message");
   return status;
 }
 
-function allocation(status: SplashStatus) {
+function allocation(status: ServerStatus) {
   return {
-    gpuMemoryBytes: status.memory_actual.allocated_bytes,
+    ...(status.memory_actual ? { gpuMemoryBytes: status.memory_actual.allocated_bytes } : {}),
     contextSizeTokens: Math.min(
       INFERENCE_PROFILE.maximumContextTokens,
       status.maximum_context_tokens,
@@ -86,8 +56,8 @@ export async function trackContext(
 }
 
 async function confirmCancellation(
-  before: SplashStatus,
-  read: (signal: AbortSignal) => Promise<SplashStatus>,
+  before: ServerStatus,
+  read: (signal: AbortSignal) => Promise<ServerStatus>,
 ) {
   if (
     before.transport?.status_stale !== false ||
@@ -116,25 +86,31 @@ async function confirmCancellation(
 export async function startServer(
   launcher: NativeWorkerLauncher,
   entryPath: string,
-  input: SplashLaunch,
+  input: ServerLaunch,
   signal: AbortSignal,
 ) {
   const target = resolve(input.modelPath);
-  const bundle = dirname(dirname(target));
   const handle = await launcher.launch({
     workerEntryPath: entryPath,
     memoryBudgetBytes: input.memoryBudgetBytes,
     modelPath: target,
-    readPaths: [
-      target,
-      target.replace("-00001-of-00002.gguf", "-00002-of-00002.gguf"),
-      join(bundle, "draft", "config.json"),
-      join(bundle, "draft", "model.safetensors"),
-      join(bundle, "vision", "mmproj.gguf"),
-    ],
-    serverArguments: serverArguments(input),
+    readPaths: localRuntime.readPaths(target),
+    serverArguments: serverArguments({ ...input, modelPath: target }),
   });
   return waitForServer(handle, signal);
+}
+
+function residentServer(handle: NativeWorkerHandle, initial: ServerStatus) {
+  let status = initial;
+  const refresh = async (signal: AbortSignal) => {
+    status = await readStatus(handle, signal);
+    return status;
+  };
+  return Object.assign(handle, {
+    memory: () => allocation(status),
+    readMemory: async (signal: AbortSignal) => allocation(await refresh(signal)),
+    confirmCancellation: () => confirmCancellation(status, refresh),
+  });
 }
 
 async function waitForServer(handle: NativeWorkerHandle, signal: AbortSignal) {
@@ -147,39 +123,34 @@ async function waitForServer(handle: NativeWorkerHandle, signal: AbortSignal) {
     stopped = true;
   };
   handle.process.stderr.on("data", record);
-  handle.process.stdout.on("data", record);
+  const diagnostics = handle.engineDiagnostics ?? handle.process.stdout;
+  diagnostics.on("data", record);
   handle.process.once("error", stop);
   handle.process.once("close", stop);
   try {
     while (true) {
       signal.throwIfAborted();
       if (stopped) throw serverFailure(output);
-      try {
-        let status = await readStatus(handle, signal);
-        const refresh = async (current: AbortSignal) => {
-          status = await readStatus(handle, current);
-          return status;
-        };
-        return Object.assign(handle, {
-          memory: () => allocation(status),
-          readMemory: async (current: AbortSignal) => allocation(await refresh(current)),
-          confirmCancellation: () => confirmCancellation(status, refresh),
-        });
-      } catch (error) {
-        if (!waitingForSocket(error)) throw error;
-      }
+      const status = await startupStatus(handle, signal);
+      if (status) return residentServer(handle, status);
       await delay(100, undefined, { signal });
     }
   } catch (error) {
     await handle.dispose();
     throw error;
   } finally {
-    handle.process.stdout.off("data", record).resume();
+    diagnostics.off("data", record).resume();
     handle.process.stderr.off("data", record).resume();
   }
 }
 
-function waitingForSocket(error: unknown) {
-  const code = (error as NodeJS.ErrnoException).code;
-  return code === "ENOENT" || code === "ECONNREFUSED";
+async function startupStatus(handle: NativeWorkerHandle, signal: AbortSignal) {
+  if (handle.ready && !(await handle.ready())) return undefined;
+  try {
+    return await readStatus(handle, signal);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "ENOENT" && code !== "ECONNREFUSED") throw error;
+    return undefined;
+  }
 }

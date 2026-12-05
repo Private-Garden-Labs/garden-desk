@@ -181,6 +181,7 @@ export class FramedAgentSession implements CodeAgentSession {
       store: AgentWorkspaceStore;
       temporaryRoot: string;
       lifecycleObserver?: AgentExecutionObserver;
+      lifecyclePlatform?: "macos" | "windows";
     },
   ) {}
 
@@ -264,7 +265,7 @@ export class FramedAgentSession implements CodeAgentSession {
         await this.options.lifecycleObserver?.onUpdate({
           kind: "diagnostic",
           code: "teardown",
-          platform: "macos",
+          platform: this.options.lifecyclePlatform ?? "macos",
         });
       } finally {
         await rm(this.options.temporaryRoot, { recursive: true, force: true });

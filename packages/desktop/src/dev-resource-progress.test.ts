@@ -4,7 +4,7 @@ import { developmentResourceStageMessage } from "./dev-resource-progress.js";
 describe("desktop development resource progress", () => {
   it("explains long-running offline startup stages", () => {
     expect(developmentResourceStageMessage("inferenceRuntime")).toBe(
-      "[Garden Desk startup] Checking and copying Splash and the CPU encoder runtime...",
+      "[Garden Desk startup] Checking and copying the local inference runtimes...",
     );
     expect(developmentResourceStageMessage("manifest")).toBe(
       "[Garden Desk startup] Hashing and recording the complete offline resource package...",

@@ -3,8 +3,10 @@ import { statSync } from "node:fs";
 import { copyFile, mkdir, readdir, realpath, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import manifest from "../../assets/inference-runtime.json" with { type: "json" };
+import basalt from "../../assets/windows-basalt-runtime.json" with { type: "json" };
 import { signExecutable } from "./build-signing.js";
 import { hashFile } from "./package-compliance.js";
+import { stageWindowsBasalt } from "./package-windows-basalt.js";
 import { reportDevelopmentResourceStage } from "./src/dev-resource-progress.js";
 
 const repositoryRoot = resolve(import.meta.dirname, "../..");
@@ -13,7 +15,8 @@ export const archiveRoot = join(inferenceRoot, "archives");
 
 const vendor = manifest.platforms["macos-arm64"];
 type RuntimeArchive = Pick<typeof vendor, "archive" | "byteLength" | "sha256" | "url">;
-export const runtimeArchives = [vendor, ...vendor.wheels];
+export const runtimeArchives =
+  process.platform === "win32" ? [basalt.source, ...basalt.archives] : [vendor, ...vendor.wheels];
 
 export async function archiveMatches(archive: RuntimeArchive, path: string): Promise<boolean> {
   const file = statSync(path, { throwIfNoEntry: false });
@@ -34,6 +37,7 @@ async function extract(
 }
 
 export async function stageRuntime(destination: string): Promise<void> {
+  if (process.platform === "win32") return stageWindowsBasalt(destination, archiveRoot);
   await mkdir(destination, { recursive: true });
   await extract(vendor, destination, ["--strip-components", "1", "--exclude", "*.exe"]);
   // Tauri resources must also work in output directories that do not preserve symbolic links.
@@ -62,7 +66,10 @@ export async function stageRuntime(destination: string): Promise<void> {
 
 export async function installRuntimeResources(destinationRoot: string): Promise<void> {
   reportDevelopmentResourceStage("inferenceRuntime");
-  const destination = join(destinationRoot, "macos-arm64");
+  const destination = join(
+    destinationRoot,
+    process.platform === "win32" ? "windows-basalt-x64" : "macos-arm64",
+  );
   await stageRuntime(destination);
   if (process.env.APPLE_SIGNING_IDENTITY !== undefined) {
     for (const name of await readdir(destination, { recursive: true })) {

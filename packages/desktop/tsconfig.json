@@ -20,6 +20,7 @@
     "package-compliance.ts",
     "fetch-inference-runtime.ts",
     "package-image-resources.ts",
+    "package-windows-basalt.ts",
     "package-output-cleanup.ts",
     "prepare-dev-assets.ts",
     "prepare-dev-runtime.ts",

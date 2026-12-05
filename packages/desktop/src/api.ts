@@ -48,12 +48,29 @@ export interface DroppedPaths {
   folders: string[];
 }
 
+export type SecureWorkspaceState =
+  | "ready"
+  | "permission_required"
+  | "sign_out_required"
+  | "unavailable";
+
 export type PromptFolder = "skills" | "built-in-skills" | "system-prompts";
+
+export interface SecureWorkspaceStatus {
+  state: SecureWorkspaceState;
+}
+
+export interface SecureWorkspaceSetupResult {
+  outcome: "completed" | "existing_membership" | "cancelled" | "not_needed";
+  status: SecureWorkspaceStatus;
+}
 
 export type DataPackKeyStatus = "accepted" | "rejected" | "offline";
 
 export interface DesktopApi {
   bootstrapDesktop(): Promise<DesktopBootstrap>;
+  getSecureWorkspaceStatus(): Promise<SecureWorkspaceStatus>;
+  configureSecureWorkspace(): Promise<SecureWorkspaceSetupResult>;
   getModelStatus(): Promise<ModelRuntimeStatus>;
   setModelPlacement(key: keyof ModelPlacement, enabled: boolean): Promise<ModelRuntimeStatus>;
   restartModel(): Promise<ModelRuntimeStatus>;

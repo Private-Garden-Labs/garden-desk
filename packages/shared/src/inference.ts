@@ -5,10 +5,10 @@ import { INFERENCE_PROFILE } from "./inference-profile.js";
 
 export const InferenceProfileSchema = z.enum(["auto", "local16"]);
 export const InferenceOperationSchema = z.enum(["generate", "chat", "embed", "probe", "vision"]);
-export const ThinkingLevelSchema = z.enum(["none", "low", "medium", "xhigh"]);
-export const DEFAULT_THINKING_LEVEL: ThinkingLevel = "medium";
+export const ThinkingLevelSchema = z.enum(["auto", "none", "low", "medium", "high", "xhigh"]);
+export const DEFAULT_THINKING_LEVEL: ThinkingLevel = "auto";
 export const GpuMemoryKindSchema = z.enum(["dedicated", "unified"]);
-export const InferenceBackendSchema = z.enum(["metal", "cpu"]);
+export const InferenceBackendSchema = z.enum(["metal", "cuda", "cpu"]);
 export const GenerationContextLimitReasonSchema = z.enum([
   "unified_memory_at_most_32_gib",
   "unified_memory_above_32_gib",

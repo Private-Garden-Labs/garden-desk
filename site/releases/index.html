@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Build Garden Desk for Apple silicon. The app downloads model files on first use." data-i18n-attr="content=releases.description" />
+    <meta name="description" content="Build Garden Desk for macOS or Windows. The app downloads model files on first use." data-i18n-attr="content=releases.description" />
     <meta name="robots" content="index,follow" />
     <meta name="theme-color" content="#eaeee7" />
     <link rel="canonical" href="https://gardendesk.ai/releases/" />
@@ -27,19 +27,21 @@
     </header>
     <main class="releases" id="main">
       <p class="page-meta"><span data-i18n="version">Version</span> 1.4.0</p>
-      <h1 data-i18n="releases.h1">Garden Desk for Mac.</h1>
+      <h1 data-i18n="releases.h1">Garden Desk for Mac and Windows.</h1>
       <p class="lede" data-i18n="releases.lede">
         Version 1.4.0 is available as source. See the release history for published downloads.
       </p>
       <p data-i18n="releases.mac">Apple M3 or later, macOS 26.4 or later, and 24 GB of unified memory or more. We tested both default settings on a Mac with 48 GB. If the model does not fit in memory, turn off “Keep all MoE experts in RAM”.</p>
+      <p data-i18n="releases.win">Windows 11 Pro/Enterprise x64 · Hyper-V · NVIDIA Blackwell (compute capability 12.0)</p>
       <section>
         <h2 data-i18n="releases.insideTitle">What the app uses</h2>
         <ul>
           <li data-i18n="releases.inside1">The Garden Desk application.</li>
-          <li data-i18n="releases.inside2">Qwen4-35B-A3B UD-Q4_K_M · RadixArk DFlash2</li>
+          <li data-i18n="releases.inside2">macOS (38 GB) · Qwen4-35B-A3B UD-Q4_K_M · RadixArk DFlash2</li>
+          <li data-i18n="releases.insideWin">Windows · Basalt · Qwen4-35B-A3B NVFP4 (45.4 GB) + Qwen3-Embedding-0.6B (625 MB)</li>
           <li data-i18n="releases.inside3">The inference runtime and the sealed work environment.</li>
         </ul>
-        <p data-i18n="releases.inside4">On first use, the app downloads missing model files from Hugging Face. Later starts reuse those files. Allow 38 GB of disk space.</p>
+        <p data-i18n="releases.inside4">On first use, the app downloads missing model files from Hugging Face. Later starts reuse those files.</p>
       </section>
       <section>
         <h2 data-i18n="releases.buildTitle">Build it yourself</h2>
@@ -47,6 +49,8 @@
         <pre><code>git clone git@github.com:private-garden-labs/garden-desk.git</code></pre>
         <p data-i18n-html="releases.build2">Open a terminal in the <code>garden-desk</code> folder. On macOS:</p>
         <pre><code>bash setup.sh</code></pre>
+        <p data-i18n="releases.build3">On Windows, open a non-elevated x64 Developer PowerShell for Visual Studio with CMake, Ninja and CUDA Toolkit 13.0 Update 2 installed.</p>
+        <pre><code>powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1</code></pre>
         <p data-i18n-html="releases.build4">
           Setup asks before it installs missing tools and downloads. Then it starts the app. For
           later starts, use <code>pnpm start</code>.

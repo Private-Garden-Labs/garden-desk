@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { chmod, lstat, mkdir, realpath } from "node:fs/promises";
+import { chmod, lstat, mkdir, realpath, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { type ModelAsset, ModelManifestSchema } from "@gardendesk/shared";
 import catalog from "../../../../assets/models.json" with { type: "json" };
@@ -75,25 +75,38 @@ export class ModelResolver {
     for (const component of components.slice(0, -1))
       directory = await cacheDirectory(directory, component);
     const path = join(directory, name);
+    if (await this.useCachedFile(file, path, signal)) return;
+    try {
+      await downloadModelFile(file, path, signal);
+    } catch (error) {
+      if (process.platform !== "win32" || (error as NodeJS.ErrnoException).code !== "EPERM")
+        throw error;
+      if (await this.useCachedFile(file, path, signal)) return;
+      throw error;
+    }
+    const installed = await lstat(path, { bigint: true });
+    this.verified.set(path, `${installed.ino}-${installed.ctimeNs}`);
+  }
+
+  private async useCachedFile(file: ModelAsset, path: string, signal?: AbortSignal) {
     const state = await lstat(path, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
       return undefined;
     });
-    if (state !== undefined) {
-      if (!state.isFile() || state.nlink !== 1n) throw new Error("model_path_unsafe");
-      const stamp = `${state.ino}-${state.ctimeNs}`;
-      if (this.verified.get(path) === stamp) return;
-      if (
-        state.size === BigInt(file.byteLength) &&
-        (state.mode & 0o222n) === 0n &&
-        (await digest(path, signal)) === file.sha256
-      ) {
-        this.verified.set(path, stamp);
-        return;
-      }
+    if (!state) return false;
+    if (!state.isFile() || state.nlink !== 1n) throw new Error("model_path_unsafe");
+    const stamp = `${state.ino}-${state.ctimeNs}`;
+    if (this.verified.get(path) === stamp) return true;
+    if (
+      state.size === BigInt(file.byteLength) &&
+      (state.mode & 0o222n) === 0n &&
+      (await digest(path, signal)) === file.sha256
+    ) {
+      this.verified.set(path, stamp);
+      return true;
     }
-    await downloadModelFile(file, path, signal);
-    const installed = await lstat(path, { bigint: true });
-    this.verified.set(path, `${installed.ino}-${installed.ctimeNs}`);
+    if (process.platform === "win32" && (state.mode & 0o222n) === 0n)
+      await rm(path, { force: true });
+    return false;
   }
 }

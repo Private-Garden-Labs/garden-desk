@@ -52,7 +52,7 @@ Every commit is authored solely by the repository owner (after contribution acti
 Garden Desk Core, the harness, and orchestration code are TypeScript on Node.js. Rust and Swift own only OS capabilities, never product policy, filesystem authorization, network brokering, parsing, or workflow logic:
 
 - Tauri v2 desktop host: window lifecycle, native dialogs, capability-scoped OS integration, Core sidecar supervision, connection bootstrap.
-- `packages/workers/native/macos-vz-helper/`: macOS microVM launch. Keep the archived native helpers and guest image sources for prior releases.
+- The macOS VZ and Windows HCS helpers launch the no-network microVM. Windows also uses a current-user pipe guard, a no-capability AppContainer launcher and a one-time Hyper-V permission helper.
 
 Follow the layers, boundaries, and code map in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Start from the product architecture and security boundaries, not framework defaults. Keep source small and hand-editable. Install only dependencies pinned in the lockfiles; commit no generated binaries, models, images, build output, or dependency directories. Do not introduce employer-owned, confidential, or third-party proprietary content. Mark carried-forward research claims as research-derived until validated.
 
@@ -68,7 +68,7 @@ Documentation is for people. Write the absolute minimum amount of code comments,
 
 - Local and offline first. No cloud dependency, no silent cloud fallback, no telemetry. Customer-owned audit records leave the machine only by explicit export.
 - No AI infrastructure vocabulary in the ordinary user experience. Outcome-first, previewable, reversible, evidence-linked work with citations.
-- Hardware-aware defaults, not user-managed model configuration. Splash 1.7.6 runs Qwen4-35B-A3B with its DFlash2 draft on macOS. Qwen3-Embedding-0.6B is the managed CPU encoder ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#model-and-hardware)). Model installation is managed and catalog-driven, never arbitrary paths or unsigned manifests.
+- Hardware-aware defaults, not user-managed model configuration. Splash 1.7.6 runs Qwen4-35B-A3B with its DFlash2 draft on macOS. Basalt runs Qwen4-35B-A3B NVFP4 on Windows x64 with NVIDIA Blackwell. Qwen3-Embedding-0.6B is the managed CPU encoder ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#model-and-hardware)). Model installation is managed and catalog-driven, never arbitrary paths or unsigned manifests.
 - The model never gets host authority. Agent-authored commands run without command or content security filters inside the microVM. Typed host boundaries control the small set of data and actions that can leave it.
 - Hostile document processing and agent-authored Python, Node.js, and `/bin/sh` run only inside the session-scoped no-network microVM (a virtual machine with no network interface) with a live read-only selected-folder mount and a persistent 128 MiB workspace. Command, URL, or address matching is never network isolation.
 - Host filesystem authority stays in Core. The guest gets `/source` read-only and `/workspace` writable. Destructive or consequential host actions are approval-gated. Approved external connections go through a separate typed, audited broker.

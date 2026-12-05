@@ -15,9 +15,10 @@ import {
   InferenceWorkerError,
   ResidentWorker,
 } from "./resident-worker.js";
+import type { ServerLaunch } from "./runtime-adapter.js";
 import { chatBody, completeChat } from "./server-chat.js";
 import { ServerError } from "./server-http.js";
-import { type SplashLaunch, startServer, trackContext } from "./server-runtime.js";
+import { startServer, trackContext } from "./server-runtime.js";
 
 export { type InferenceExecution, InferenceWorkerError } from "./resident-worker.js";
 
@@ -34,7 +35,7 @@ function boundedFailure(error: unknown): Error {
 }
 interface ResidentServer {
   handle: Awaited<ReturnType<typeof startServer>>;
-  launch: SplashLaunch & { placement: ModelPlacement };
+  launch: ServerLaunch & { placement: ModelPlacement };
 }
 
 function interruption(signal: AbortSignal): InferenceWorkerError {
@@ -221,9 +222,9 @@ export class InferenceWorkerClient {
     const gpu = this.launcher.gpu;
     return {
       budgetBytes,
-      backend: gpu?.backend ?? "metal",
+      backend: gpu?.backend ?? "cpu",
       gpuMemoryKind: gpu?.memoryKind ?? "unified",
-      selectedDeviceCount: 1,
+      selectedDeviceCount: gpu ? 1 : 0,
       ...(gpu?.detectedMemoryBytes === undefined
         ? {}
         : { detectedGpuMemoryBytes: gpu.detectedMemoryBytes }),

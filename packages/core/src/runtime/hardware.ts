@@ -15,6 +15,9 @@ export function resolveInferenceHardwarePolicy(
   totalMemoryBytes: number = totalmem(),
   cpuModel: string = cpus()[0]?.model ?? "",
 ): InferenceHardwarePolicy {
+  if (platform === "win32") {
+    return { supported: true, memoryBudgetBytes: Math.floor(totalMemoryBytes * 0.75) };
+  }
   if (platform !== "darwin") {
     return { supported: false, message: "This operating system is not supported." };
   }

@@ -4,6 +4,8 @@ import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import runtimeManifest from "../../assets/inference-runtime.json" with { type: "json" };
 
+import basalt from "../../assets/windows-basalt-runtime.json" with { type: "json" };
+
 interface DependencyOrigin {
   file: string;
   sha256: string;
@@ -48,8 +50,7 @@ async function files(root: string, directory = root): Promise<string[]> {
 }
 
 const splash = runtimeManifest.platforms["macos-arm64"];
-const hostPackages = [
-  { name: "Node.js", version: "24.22.0", license: "MIT" },
+const macPackages = [
   {
     name: "Splash",
     version: runtimeManifest.revision,
@@ -67,6 +68,30 @@ const hostPackages = [
     license: wheel.license,
     source: { file: wheel.archive, sha256: wheel.sha256, url: wheel.url },
   })),
+];
+const windowsPackages = [
+  {
+    name: "Basalt",
+    version: basalt.revision,
+    license: "MIT",
+    notice: "See inference/windows-basalt-x64/LICENSE and THIRD_PARTY_LICENSES.",
+  },
+  {
+    name: "NVIDIA CUDA Runtime and cuBLAS",
+    version: "13",
+    license: "LicenseRef-NVIDIA-CUDA",
+    notice: "See inference/windows-basalt-x64/cuda-runtime-LICENSE.txt.",
+  },
+  ...basalt.archives.map((asset) => ({
+    name: asset.package,
+    version: asset.version,
+    license: asset.license,
+    source: { file: asset.archive, sha256: asset.sha256, url: asset.url },
+  })),
+];
+const hostPackages = [
+  { name: "Node.js", version: "24.22.0", license: "MIT" },
+  ...(process.platform === "win32" ? windowsPackages : macPackages),
   { name: "React", version: "19.3.1", license: "MIT" },
   { name: "Tauri", version: "2.12.4", license: "Apache-2.0 OR MIT" },
 ];
@@ -133,8 +158,11 @@ export async function writePackageCompliance(
         spdxVersion: "SPDX-2.3",
         dataLicense: "CC0-1.0",
         SPDXID: "SPDXRef-DOCUMENT",
-        name: "Garden-Desk-macOS",
-        documentNamespace: "https://gardendesk.ai/spdx/v1/macos",
+        name: process.platform === "win32" ? "Garden-Desk-Windows" : "Garden-Desk-macOS",
+        documentNamespace:
+          process.platform === "win32"
+            ? "https://gardendesk.ai/spdx/v1/windows"
+            : "https://gardendesk.ai/spdx/v1/macos",
         creationInfo: { created: "2026-07-20T00:00:00Z", creators: ["Organization: Garden Desk"] },
         packages: packages.map(spdxPackage),
         relationships: packages.map((_, index) => ({

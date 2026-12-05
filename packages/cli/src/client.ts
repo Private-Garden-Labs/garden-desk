@@ -6,10 +6,12 @@ import {
   type RpcResponse,
   RpcResponseSchema,
 } from "@gardendesk/shared";
+import { requestWindows } from "./windows-client.js";
 
 const MAX_RESPONSE_BYTES = 192 * 1024 * 1024;
 
 async function verifyEndpoint(endpoint: string): Promise<void> {
+  if (process.platform === "win32") return;
   const state = await lstat(endpoint);
   const wrongOwner = process.getuid !== undefined && state.uid !== process.getuid();
   if (!state.isSocket() || wrongOwner || (state.mode & 0o077) !== 0) {
@@ -29,6 +31,10 @@ export async function request(
     params: input.params,
   };
   const encoded = Buffer.from(`${JSON.stringify(request)}\n`);
+  if (process.platform === "win32") {
+    const response = await requestWindows(endpoint, encoded, MAX_RESPONSE_BYTES);
+    return RpcResponseSchema.parse(JSON.parse(response.toString("utf8")));
+  }
   await verifyEndpoint(endpoint);
   return await new Promise((accept, reject) => {
     const socket = createConnection(endpoint);

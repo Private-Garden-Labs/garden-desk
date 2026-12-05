@@ -1,13 +1,13 @@
 # Architecture
 
-This model release supports Apple silicon macOS. It is a local desktop agent: a person picks a folder or attaches files, asks for a result, and gets files back. Earlier plans, decision records, research, and milestone evidence are in Git history (`git show aec683a9:docs/`).
+This model release supports Apple silicon macOS and Windows x64 with NVIDIA Blackwell. It is a local desktop agent: a person picks a folder or attaches files, asks for a result, and gets files back. Earlier plans, decision records, research, and milestone evidence are in Git history (`git show aec683a9:docs/`).
 
 ## Layers
 
 ```text
 Desktop (Tauri v2, React)
   └─ Garden Desk Core (Node.js, TypeScript)
-       ├─ Inference worker (private Splash server, OS sandbox)
+       ├─ Inference worker (private model server, OS sandbox)
        └─ Session microVM (no network device)
             /source            selected folder, live and read-only
             /run/attachments   attached files, immutable
@@ -15,8 +15,8 @@ Desktop (Tauri v2, React)
 ```
 
 - **Desktop.** The Rust host owns only the window, native dialogs, supervision of the exact packaged Core sidecar, and the connection to it. The webview has no shell, process, environment, network, or filesystem access. It handles opaque IDs, never host paths.
-- **Core.** Core is the only product authority. It owns folder grants, attachments, sessions, the agent loop, policy, audit, inference, worker supervision, and recovery. The desktop reaches it only over a current-user local connection: a private Unix socket. There is no TCP. Core and the desktop never run as administrator.
-- **Inference worker.** On macOS, Core starts Splash on a private Unix socket. The confined Python server can start the packaged native engine. The CPU encoder uses a separate confined process and private pipes. Neither worker can open network connections or read credentials or workspace files.
+- **Core.** Core is the only product authority. It owns folder grants, attachments, sessions, the agent loop, policy, audit, inference, worker supervision, and recovery. The desktop reaches it only over a current-user named pipe on Windows and a private Unix socket on macOS. There is no TCP. Core and the desktop never run as administrator.
+- **Inference worker.** On macOS, Core starts Splash on a private Unix socket. The confined Python server can start the packaged native engine. On Windows, Core runs the Basalt engine and its Python server in separate single-process, no-capability AppContainer jobs and connects them with private pipes. The CPU encoder uses a separate confined process and private pipes. Neither worker can open network connections or read credentials or workspace files.
 - **MicroVM.** Each conversation gets a VM with an immutable root image. The VM has Python, Node.js, `/bin/sh`, BusyBox, and a fixed set of offline libraries, and it cannot install packages. `/workspace` is saved as a content-addressed manifest and restored after eviction or restart. Idle VMs stay in a pool sized from installed RAM.
 
 ## Agent
@@ -45,10 +45,13 @@ Desktop (Tauri v2, React)
 
 ## Model And Hardware
 
-- This release requires an M3 or later Mac, macOS 26.4 or later, and at least 24 GB of unified memory. Splash 1.7.6 serves Qwen4-35B-A3B (UD-Q4_K_M) with its BF16 image projector and the RadixArk DFlash2 draft.
-- Core installs each model on first use and reuses the verified files. Generation needs about 36.9 GB on disk. Law search and company packs use the separate Qwen3-Embedding-0.6B CPU encoder with ONNX Runtime. Its files need about 625 MB.
+- On macOS, use an M3 or later chip, macOS 26.4 or later, and at least 24 GB of unified memory. Splash 1.7.6 serves Qwen4-35B-A3B (UD-Q4_K_M) with its BF16 image projector and the RadixArk DFlash2 draft.
+- Core installs each model on first use and reuses the verified files. The macOS generator and its companion files need about 36.9 GB on disk. Law search and company packs use the separate Qwen3-Embedding-0.6B CPU encoder with ONNX Runtime. Its files need about 625 MB.
 - Technical details has two independent switches. Both are on by default. The first loads all experts in RAM (`--expert-memory off`). Turn it off to let Splash choose the expert memory budget (`auto`). The second reads the n-gram table from the SSD with a 256 MiB RAM cache (`--ple-memory 256M`). Turn it off to load the table in RAM (`off`). A 48 GB Mac completed a chat with both defaults. On a smaller Mac, turn off the first switch if the model exceeds the available memory. Each start uses the saved settings. Select **Restart to apply** to change a running model.
-- Core reserves 75% of unified memory for inference. Splash reports the available context. The default context limit is 65,536 tokens. During generation, Technical Details shows the prompt and generated token count for the selected run.
+- On Windows, the managed 45.4 GB NVFP4 pack contains the generator, tokenizer and image encoder. The same two switches select resident or file-backed experts and SSD or RAM n-gram reads. Basalt sizes its VRAM expert cache automatically. Keep the managed model cache on an SSD for SSD reads.
+- Core and the evaluation harness select the same runtime adapter. Each adapter supplies its launcher, readable model files, placement arguments and status requirements. Both serve chat and status over a private connection.
+- The composer offers Auto (default), Off, Low, Medium, High and Extra high. Auto uses the runtime default. Both Qwen4 runtimes use High for Medium.
+- Core reserves 75% of host memory for inference. The default context limit is 65,536 tokens. During generation, Technical Details shows the prompt and generated token count for the selected run.
 
 ## Code Map
 

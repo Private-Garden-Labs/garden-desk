@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Garden Desk works with your files on your Mac. It downloads the model files on first use." data-i18n-attr="content=home.description" />
+      content="Garden Desk works with your files on your computer. It downloads the model files on first use." data-i18n-attr="content=home.description" />
     <meta name="theme-color" content="#122b1d" />
     <meta name="robots" content="index,follow" />
     <link rel="canonical" href="https://gardendesk.ai/" />
@@ -20,7 +20,7 @@
     <meta property="og:title" content="Garden Desk - Your work. Your space." data-i18n-attr="content=home.title" />
     <meta
       property="og:description"
-      content="Garden Desk works with your files on your Mac. It downloads the model files on first use." data-i18n-attr="content=home.description"
+      content="Garden Desk works with your files on your computer. It downloads the model files on first use." data-i18n-attr="content=home.description"
     />
     <meta property="og:url" content="https://gardendesk.ai/" />
     <meta
@@ -36,7 +36,7 @@
         "@type": "SoftwareApplication",
         "name": "Garden Desk",
         "applicationCategory": "BusinessApplication",
-        "operatingSystem": "macOS",
+        "operatingSystem": "macOS, Windows",
         "description": "An AI coworker for your files that runs entirely on your computer. Model files downloaded on first use, no runtime configuration, zero application telemetry, and no network access for the agent.",
         "url": "https://gardendesk.ai/",
         "codeRepository": "https://github.com/private-garden-labs/garden-desk",
@@ -75,12 +75,11 @@
           <p class="garden-lede" data-i18n="home.lede">Cloud privacy has limits. Your AI coworker stays on your computer.</p>
           <div class="garden-actions">
             <a class="button button-primary" href="./releases/">
-              <svg class="button-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.8c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-2.9-.8-1.5 0-2.9.9-3.7 2.2-1.6 2.7-.4 6.8 1.1 9 .8 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7 1.3 0 1.7.7 2.9.7 1.2 0 1.9-1.1 2.7-2.2.8-1.2 1.2-2.4 1.2-2.5-.1 0-2.3-.9-2.3-3.6zM14.2 5.9c.6-.8 1-1.8.9-2.9-.9 0-2 .6-2.6 1.4-.6.7-1.1 1.7-.9 2.8 1 0 2-.5 2.6-1.3z" /></svg>
               <span data-i18n="nav.releases">Releases</span>
             </a>
           </div>
           <p class="download-meta">
-            <span data-i18n="version">Version</span> 1.4.0 · <span data-i18n="home.platforms">Apple M3+</span> ·
+            <span data-i18n="version">Version</span> 1.4.0 · <span data-i18n="home.platforms">Apple M3+ · Windows x64 (NVIDIA Blackwell)</span> ·
             <a href="./releases/" data-i18n="home.allReleases">All releases</a>
           </p>
           <p class="open-source">
@@ -376,17 +375,17 @@
       <section class="section model-section">
         <div class="section-inner model-panel" data-reveal>
           <div class="model-copy">
-            <h2 data-i18n="home.modelTitle">Qwen4-35B-A3B runs on your Mac.</h2>
+            <h2 data-i18n="home.modelTitle">Qwen4-35B-A3B runs on your computer.</h2>
             <p data-i18n="home.modelText">
               It runs completely offline. Text, image inspection, and file tasks stay on your computer.
             </p>
             <p>
-              <small data-i18n="home.modelSmall">Splash 1.7.6 · Qwen4-35B-A3B UD-Q4_K_M · RadixArk DFlash2</small>
+              <small data-i18n="home.modelSmall">macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)</small>
             </p>
           </div>
           <dl class="model-facts">
             <div><dt data-i18n="home.fact.model">Model</dt><dd>Qwen4-35B-A3B</dd></div>
-            <div><dt data-i18n="home.fact.context">Context</dt><dd data-i18n="home.fact.contextValue">Up to 64K tokens</dd></div>
+            <div><dt data-i18n="home.fact.context">Context</dt><dd data-i18n="home.fact.contextValue">Up to 128K tokens</dd></div>
             <div><dt data-i18n="home.fact.operation">Operation</dt><dd data-i18n="home.fact.operationValue">Completely offline</dd></div>
             <div><dt data-i18n="home.fact.setup">Setup</dt><dd data-i18n="home.fact.setupValue">No configuration</dd></div>
           </dl>
@@ -563,6 +562,21 @@
                 <small>macOS</small>
                 <h3 data-i18n="home.req.macTitle">Apple silicon Mac</h3>
                 <p data-i18n-html="home.req.macText">Apple M3 or later, macOS 26.4 or later, and <strong>24 GB of unified memory</strong> or more. We tested both default settings on a Mac with 48 GB. If the model does not fit in memory, turn off “Keep all MoE experts in RAM”.</p>
+                <span class="status-pill"><span data-i18n="version">Version</span> 1.4.0</span>
+              </div>
+            </article>
+            <article class="requirement-card" data-reveal data-reveal-delay="90" data-tilt>
+              <span class="requirement-icon" aria-hidden="true">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <circle cx="9" cy="12" r="3" />
+                  <path d="M15 9h3M15 12h3M15 15h3" />
+                </svg>
+              </span>
+              <div>
+                <small>Windows</small>
+                <h3>NVIDIA Blackwell</h3>
+                <p data-i18n="home.req.winText">Windows 11 Pro/Enterprise x64 · Hyper-V · compute capability 12.0</p>
                 <span class="status-pill"><span data-i18n="version">Version</span> 1.4.0</span>
               </div>
             </article>

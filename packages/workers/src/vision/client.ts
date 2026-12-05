@@ -19,7 +19,7 @@ export interface VisionExecution {
   timeoutMs: number;
 }
 
-export class SplashVisionClient {
+export class LocalVisionClient {
   constructor(
     private readonly launcher: NativeWorkerLauncher,
     private readonly entryPath: string,

@@ -3,7 +3,7 @@ import { totalmem } from "node:os";
 import { join, resolve } from "node:path";
 import { ModelResolver } from "@gardendesk/core";
 import { INFERENCE_PROFILE } from "@gardendesk/shared";
-import { MacOsNativeWorkerLauncher, serverRequest, startServer } from "@gardendesk/workers";
+import { localRuntime, serverRequest, startServer } from "@gardendesk/workers";
 import {
   type ChoiceCase,
   choiceCases,
@@ -32,12 +32,10 @@ interface ToolCall {
 
 const repository = process.cwd();
 const signal = AbortSignal.timeout(90 * 60_000);
-const speculation = "DFlash2";
 const label = argument("--label") ?? INFERENCE_PROFILE.modelId;
 const url = argument("--url");
 const modelPath = argument("--model");
-const runtimeDirectory =
-  argument("--runtime") ?? join(repository, "packages/eval/.generated/inference", "macos-arm64");
+const runtimeDirectory = argument("--runtime");
 const contexts = (argument("--contexts") ?? String(INFERENCE_PROFILE.minimumContextTokens))
   .split(",")
   .map(Number);
@@ -67,8 +65,10 @@ async function openServer(contextTokens: number): Promise<Server & { loadMs: num
       stop: async () => {},
     };
   }
+  const launcher = await localRuntime.launcher({ runtimePath: runtimeDirectory });
+  if (!launcher) throw new Error(localRuntime.unavailable);
   const handle = await startServer(
-    new MacOsNativeWorkerLauncher([], runtimeDirectory),
+    launcher,
     "",
     {
       modelPath:
@@ -208,8 +208,8 @@ async function specialistChoice(server: Server) {
 const report: Json = {
   label,
   modelPath: url ?? modelPath,
-  runtime: url ?? runtimeDirectory,
-  speculation,
+  runtime: url ?? runtimeDirectory ?? INFERENCE_PROFILE.runtimeBuild,
+  speculation: url ? "server default" : INFERENCE_PROFILE.speculation,
   platform: process.platform,
   startedAt: new Date().toISOString(),
   contexts: [] as Json[],

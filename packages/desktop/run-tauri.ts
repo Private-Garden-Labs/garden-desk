@@ -42,15 +42,20 @@ function cargoDirectory(currentPath: string): string {
     join(homedir(), ".cargo", "bin"),
     ...currentPath.split(delimiter),
   ];
-  const directory = candidates.find((candidate) => existsSync(join(candidate, "cargo")));
+  const directory = candidates.find((candidate) =>
+    existsSync(join(candidate, process.platform === "win32" ? "cargo.exe" : "cargo")),
+  );
   if (directory === undefined) {
     throw new Error("Cargo was not found in PATH, CARGO_HOME/bin, or ~/.cargo/bin.");
   }
   return directory;
 }
 
-if (process.platform !== "darwin" || process.arch !== "arm64") {
-  throw new Error("Garden Desk requires Apple silicon and macOS 26.4 or later.");
+if (
+  !(process.platform === "darwin" && process.arch === "arm64") &&
+  !(process.platform === "win32" && process.arch === "x64")
+) {
+  throw new Error("Unsupported Garden Desk desktop build host.");
 }
 const pathName = pathVariable();
 const currentPath = process.env[pathName] ?? "";
@@ -104,6 +109,15 @@ if (result.status !== 0) {
   }
   process.exitCode = result.status ?? 1;
 } else if (packageTarget !== undefined) {
+  if (process.platform === "win32") {
+    try {
+      const { stageWindowsApplication } = await import("./stage-windows-application.js");
+      await stageWindowsApplication(packageTarget);
+    } catch (error) {
+      await rollbackPackageBuild(packageTarget, packageBackupCreated);
+      throw error;
+    }
+  }
   await completePackageBuild(packageTarget);
   if (
     process.platform === "darwin" &&

@@ -6,6 +6,7 @@ import {
   initialDebugSnapshotState,
 } from "../debug-snapshot.js";
 import { t } from "../i18n/index.js";
+import { desktopPlatform } from "../platform.js";
 import { splitPath } from "./technical-overview-table.js";
 
 function SnapshotPath({ path }: { path: string }) {
@@ -48,7 +49,9 @@ export function DebugSnapshotPanel({
             {t("snapshot.saved")} <SnapshotPath path={state.path} />
           </p>
           <button disabled={state.revealing} onClick={onReveal} type="button">
-            {t("snapshot.showMac")}
+            {desktopPlatform(navigator.userAgent) === "windows"
+              ? t("snapshot.showWindows")
+              : t("snapshot.showMac")}
           </button>
         </div>
       )}

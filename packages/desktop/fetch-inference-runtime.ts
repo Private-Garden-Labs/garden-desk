@@ -14,10 +14,10 @@ import { nativeRuntimePackages } from "./src/runtime-package-contract.js";
 const [platform] = nativeRuntimePackages();
 const platformArgument = process.argv.indexOf("--platform");
 if (!platform || (platformArgument >= 0 && process.argv[platformArgument + 1] !== platform)) {
-  throw new Error("Splash requires Apple silicon and macOS 26.4 or later.");
+  throw new Error("Unsupported inference runtime for this build host.");
 }
 await mkdir(archiveRoot, { recursive: true });
-const temporaryRoot = await mkdtemp(join(inferenceRoot, ".splash-"));
+const temporaryRoot = await mkdtemp(join(inferenceRoot, ".runtime-"));
 try {
   for (const asset of runtimeArchives) {
     const cached = join(archiveRoot, asset.archive);

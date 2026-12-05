@@ -346,6 +346,14 @@ select:focus-visible {
   user-select: none;
 }
 
+.app-shell[data-platform="windows"] .sidebar {
+  padding-top: 14px;
+}
+
+.app-shell[data-platform="windows"] .window-drag-region {
+  display: none;
+}
+
 .brand {
   padding: 7px 10px 17px;
   font-size: 18px;
@@ -886,8 +894,37 @@ select:focus-visible {
   background: var(--reading);
 }
 
-.workspace:has(.guided-examples) {
+.workspace:has(.guided-examples),
+.workspace:has(.secure-workspace-banner) {
   grid-template-rows: 68px auto minmax(0, 1fr) auto;
+}
+
+.workspace:has(.guided-examples):has(.secure-workspace-banner) {
+  grid-template-rows: 68px auto auto minmax(0, 1fr) auto;
+}
+
+.secure-workspace-banner {
+  display: flex;
+  min-height: 42px;
+  padding: 8px 22px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--ink-soft);
+  background: var(--accent-soft);
+  font-size: 13px;
+  text-align: center;
+}
+
+.secure-workspace-banner button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid rgb(40 111 109 / 24%);
+  border-radius: 8px;
+  color: var(--on-accent);
+  background: var(--accent);
+  cursor: pointer;
 }
 
 .guided-examples {

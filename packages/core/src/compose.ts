@@ -34,6 +34,7 @@ export interface GardenDeskCoreOptions {
   sessionsOnly?: boolean;
   workerEntryPath?: string;
   inferenceRuntimePath?: string;
+  inferenceHelperPath?: string;
   agentHelperPath?: string;
   agentImageRoot?: string;
   promptDirectory?: string;

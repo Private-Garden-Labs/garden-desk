@@ -90,7 +90,13 @@ function sourcePathParts(guestPath: string): string[] {
 
 function requireWithinRoot(root: string, path: string): void {
   const fromRoot = relative(root, path);
-  if (fromRoot === "" || isAbsolute(fromRoot) || fromRoot.startsWith("../") || fromRoot === "..") {
+  const parentPrefix = `..${process.platform === "win32" ? "\\" : "/"}`;
+  if (
+    fromRoot === "" ||
+    isAbsolute(fromRoot) ||
+    fromRoot.startsWith(parentPrefix) ||
+    fromRoot === ".."
+  ) {
     throw new Error("image_path_outside_context");
   }
 }

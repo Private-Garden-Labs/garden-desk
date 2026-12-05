@@ -12,7 +12,14 @@ import {
   SessionSummarySchema,
 } from "@gardendesk/shared";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import type { DesktopApi, DesktopBootstrap, DroppedPaths } from "./api.js";
+import type {
+  DesktopApi,
+  DesktopBootstrap,
+  DroppedPaths,
+  SecureWorkspaceSetupResult,
+  SecureWorkspaceState,
+  SecureWorkspaceStatus,
+} from "./api.js";
 import { invokeDesktop, withDevelopmentError } from "./development-errors.js";
 import { tauriFolderApi } from "./tauri-folders.js";
 import { tauriLawApi } from "./tauri-laws.js";
@@ -55,9 +62,46 @@ function parseBootstrap(value: unknown): DesktopBootstrap {
   };
 }
 
+const secureWorkspaceStates = new Set<SecureWorkspaceState>([
+  "ready",
+  "permission_required",
+  "sign_out_required",
+  "unavailable",
+]);
+
+function parseSecureWorkspaceStatus(value: unknown): SecureWorkspaceStatus {
+  const input = record(value);
+  if (
+    typeof input.state !== "string" ||
+    !secureWorkspaceStates.has(input.state as SecureWorkspaceState)
+  ) {
+    throw new Error("The desktop bridge returned an invalid secure workspace status.");
+  }
+  return { state: input.state as SecureWorkspaceState };
+}
+
+function parseSecureWorkspaceSetupResult(value: unknown): SecureWorkspaceSetupResult {
+  const input = record(value);
+  if (
+    !["completed", "existing_membership", "cancelled", "not_needed"].includes(String(input.outcome))
+  ) {
+    throw new Error("The desktop bridge returned an invalid secure workspace setup result.");
+  }
+  return {
+    outcome: input.outcome as SecureWorkspaceSetupResult["outcome"],
+    status: parseSecureWorkspaceStatus(input.status),
+  };
+}
+
 export const tauriDesktopApi: DesktopApi = {
   async bootstrapDesktop() {
     return invokeDesktop("desktop_bootstrap", parseBootstrap);
+  },
+  async getSecureWorkspaceStatus() {
+    return invokeDesktop("secure_workspace_status", parseSecureWorkspaceStatus);
+  },
+  async configureSecureWorkspace() {
+    return invokeDesktop("configure_secure_workspace", parseSecureWorkspaceSetupResult);
   },
   ...tauriModelApi,
   async chooseFolder() {

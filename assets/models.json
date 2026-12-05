@@ -139,6 +139,25 @@
         "status": "development",
         "reviewOwner": "repository_owner"
       }
+    },
+    {
+      "id": "qwen4-35b-a3b-nvfp4",
+      "family": "qwen4-35b-a3b",
+      "role": "generation",
+      "bundlePath": "Qwen4-35B-A3B-NVFP4.basalt",
+      "source": {
+        "host": "huggingface.co",
+        "repository": "jesdga/Qwen4-35B-A3B-Basalt",
+        "revision": "c0bba5d212393b2c801eef30259b7ac253140fb2",
+        "file": "Qwen4-35B-A3B-NVFP4.basalt"
+      },
+      "byteLength": 45373376162,
+      "sha256": "964a0e439bc8d5aaa9b3bc027bf316362763406bffa3f9b1fed5d4bf4a23e3f4",
+      "license": "Apache-2.0",
+      "redistribution": {
+        "status": "development",
+        "reviewOwner": "repository_owner"
+      }
     }
   ]
 }

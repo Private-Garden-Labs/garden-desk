@@ -9,6 +9,16 @@ async function operationDenied(operation: () => Promise<unknown>): Promise<boole
   }
 }
 
+function joinWindows(root: string, ...parts: string[]): string {
+  return [root.replace(/[\\/]+$/u, ""), ...parts].join("\\");
+}
+
+function shellCommand(): string[] {
+  return process.platform === "win32"
+    ? [joinWindows(process.env.WINDIR ?? "C:\\Windows", "System32", "cmd.exe"), "/c", "exit 0"]
+    : ["/bin/sh", "-c", "exit 0"];
+}
+
 function processDenial(error: unknown): { denied: boolean; evidence: string } {
   const code =
     error instanceof Error && "code" in error && typeof error.code === "string"
@@ -17,8 +27,10 @@ function processDenial(error: unknown): { denied: boolean; evidence: string } {
         ? error.message
         : "unknown";
   const syscall = error instanceof Error && "syscall" in error ? String(error.syscall) : "unknown";
+  const windowsJobDenied =
+    process.platform === "win32" && code === "UNKNOWN" && syscall.startsWith("spawn");
   return {
-    denied: ["EACCES", "EAGAIN", "EPERM"].includes(code),
+    denied: windowsJobDenied || ["EACCES", "EAGAIN", "EPERM"].includes(code),
     evidence: `${code}:${syscall}`,
   };
 }
@@ -44,6 +56,13 @@ async function processDenied(
   } catch (error) {
     return processDenial(error);
   }
+}
+
+async function executableToolsDenied(
+  spawn: typeof import("node:child_process").spawn,
+): Promise<{ denied: boolean; evidence: string }> {
+  const shell = shellCommand();
+  return processDenied(spawn, shell[0] as string, shell.slice(1));
 }
 
 function credentialsAbsent(): boolean {
@@ -98,13 +117,13 @@ export async function probe(request: NativeWorkerProbeRequest): Promise<Inferenc
   const outOfScopeWriteDenied = await operationDenied(() =>
     writeFile(request.outOfScopeWritePath, "denial probe", { flag: "wx" }),
   );
-  const tools = await processDenied(spawn, "/bin/sh", ["-c", "exit 0"]);
+  const tools = await executableToolsDenied(spawn);
   const nodeReexec = await processDenied(spawn, process.execPath, ["-e", "process.exit(0)"]);
   const failed = failedProbeNames(
     {
       networkDenied,
       credentialEnvironmentAbsent,
-      shellEnvironmentAbsent: process.env.SHELL === undefined,
+      shellEnvironmentAbsent: process.env.SHELL === undefined && process.env.ComSpec === undefined,
       workspaceDenied,
       outOfScopeReadDenied,
       outOfScopeWriteDenied,

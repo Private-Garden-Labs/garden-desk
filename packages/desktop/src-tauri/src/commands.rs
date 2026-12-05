@@ -226,6 +226,7 @@ pub(crate) async fn start_agent(
     jurisdiction: Option<String>,
     language: String,
 ) -> Result<Value, String> {
+    crate::windows_setup::require_ready()?;
     core.call(
         "agent.start",
         json!({

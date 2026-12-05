@@ -29,8 +29,11 @@ describe("automatic inference hardware policy", () => {
     });
   });
 
-  it("rejects Windows before inference starts", () => {
-    expect(resolveInferenceHardwarePolicy("auto", "win32", 64 * GiB).supported).toBe(false);
+  it("allocates the Windows x64 inference budget", () => {
+    expect(resolveInferenceHardwarePolicy("auto", "win32", 64 * GiB)).toEqual({
+      supported: true,
+      memoryBudgetBytes: 48 * GiB,
+    });
   });
 
   it("checks hardware before an explicit profile", () => {

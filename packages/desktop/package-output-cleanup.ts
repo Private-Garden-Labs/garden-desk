@@ -23,6 +23,14 @@ export function packageBuildTarget(
   if (tauriArguments[0] !== "build") return undefined;
   const tauriRoot = join(desktopRoot, "src-tauri");
   const profile = tauriArguments.includes("--debug") ? "debug" : "release";
+  if (platform === "win32" && architecture === "x64" && profile === "release") {
+    return {
+      desktopRoot,
+      packageRoot: join(tauriRoot, "target/release/bundle/windows/Garden Desk"),
+      profile,
+      tauriRoot,
+    };
+  }
   if (platform === "darwin" && architecture === "arm64") {
     if (tauriArguments.includes("--no-bundle")) return undefined;
     return {

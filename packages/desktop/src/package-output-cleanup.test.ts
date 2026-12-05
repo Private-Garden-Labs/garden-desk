@@ -71,6 +71,8 @@ describe("package output safety", () => {
       packageBuildTarget(desktop, "darwin", "arm64", ["build", "--no-bundle"]),
     ).toBeUndefined();
     expect(packageBuildTarget(desktop, "win32", "x64", ["build", "--debug"])).toBeUndefined();
-    expect(packageBuildTarget(desktop, "win32", "x64", ["build"])).toBeUndefined();
+    expect(packageBuildTarget(desktop, "win32", "x64", ["build"])?.packageRoot).toBe(
+      join(desktop, "src-tauri/target/release/bundle/windows/Garden Desk"),
+    );
   });
 });

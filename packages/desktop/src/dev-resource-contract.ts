@@ -97,6 +97,38 @@ export function developmentResourceContract(
   architecture: string = process.arch,
 ): DevelopmentResourceContract {
   const resourcesRoot = join(desktopRoot, "src-tauri", "resources", "core");
+  if (platform === "win32" && architecture === "x64") {
+    return {
+      inputRoots: [
+        ...commonInputs(desktopRoot, repositoryRoot),
+        join(repositoryRoot, "assets/windows-basalt-runtime.json"),
+        join(desktopRoot, "package-windows-basalt.ts"),
+        join(desktopRoot, "windows-setup-resource.ts"),
+        ...[
+          "packages/core/native/windows-pipe-guard",
+          "packages/workers/native/windows-appcontainer-launcher",
+          "packages/workers/native/windows-hcs-helper",
+          "packages/desktop/native/windows-hyper-v-setup",
+        ].flatMap((path) =>
+          ["src", "build.ts", "Cargo.toml", "Cargo.lock"].map((input) =>
+            join(repositoryRoot, path, input),
+          ),
+        ),
+      ],
+      requiredOutputs: [
+        ...commonOutputs(resourcesRoot),
+        ...guestOutputs(resourcesRoot, "x86_64", "bzImage"),
+        join(resourcesRoot, "inference/windows-basalt-x64/bin/basalt.exe"),
+        join(resourcesRoot, "inference/windows-basalt-x64/basalt-server.py"),
+        join(resourcesRoot, "inference/windows-basalt-x64/python/python.exe"),
+        join(resourcesRoot, "windows/garden-desk-hyper-v-setup.exe"),
+        join(resourcesRoot, "garden-desk-pipe-guard.exe"),
+        join(resourcesRoot, "inference/garden-desk-appcontainer-launcher.exe"),
+        join(resourcesRoot, "workers/garden-desk-hcs-helper.exe"),
+        join(desktopRoot, "src-tauri/binaries/garden-desk-core-x86_64-pc-windows-msvc.exe"),
+      ],
+    };
+  }
   if (platform === "darwin" && architecture === "arm64") {
     return macContract(desktopRoot, repositoryRoot, resourcesRoot);
   }

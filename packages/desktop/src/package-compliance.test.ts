@@ -33,12 +33,12 @@ const antiword = {
 };
 
 describe("package compliance dependency records", () => {
-  it("records Splash and its CPU encoder runtime", async () => {
+  it("records the platform generator and its CPU encoder runtime", async () => {
     const { guest, resources } = await fixture();
     await writePackageCompliance(resources, guest);
     const notices = JSON.parse(await readFile(join(resources, "THIRD_PARTY_NOTICES.json"), "utf8"));
     expect(notices.packages).toContainEqual(
-      expect.objectContaining({ name: "Splash", version: "1.7.6" }),
+      expect.objectContaining({ name: process.platform === "win32" ? "Basalt" : "Splash" }),
     );
     expect(notices.packages).toContainEqual(
       expect.objectContaining({ name: "onnxruntime", version: "1.32.0" }),

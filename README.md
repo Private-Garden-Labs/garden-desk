@@ -24,7 +24,9 @@ Core controls folder access, approvals, audit, and recovery. The model proposes 
 
 ## Get Garden Desk
 
-This release requires a Mac with an M3 or later chip, macOS 26.4 or later, and at least 24 GB of memory. We tested both default memory settings on a 48 GB Mac. On a smaller Mac, turn off **Keep all MoE experts in RAM** in Technical Details if the model does not fit. On first use, Garden Desk downloads the model files. Allow about 38 GB of disk space. Later starts reuse these files.
+On a Mac, use an M3 or later chip, macOS 26.4 or later, and at least 24 GB of memory. Allow about 38 GB for the first model download. On smaller Macs, turn off **Keep all MoE experts in RAM** in Technical Details if the model does not fit.
+
+On Windows 11 x64, use Pro or Enterprise with Hyper-V and an NVIDIA Blackwell GPU with compute capability 12.0. The first download includes a 45.4 GB model pack. We verified chat on an RTX 5070 Ti with 16 GB of VRAM and 32 GB of system RAM. Later starts reuse the model on both platforms.
 
 See the [release page](https://gardendesk.ai/releases/) or [build from source](docs/DEVELOPMENT_WORKFLOW.md#local-source-setup).
 

@@ -173,7 +173,9 @@ export function chatBody(
         : [{ role: "user", content: request.prompt }],
     max_tokens: request.maxTokens,
     ...sampling(request),
-    reasoning_effort: request.operation === "generate" ? "none" : request.thinking,
+    ...(request.operation === "chat" && request.thinking === "auto"
+      ? {}
+      : { reasoning_effort: request.operation === "generate" ? "none" : request.thinking }),
     preserve_thinking: false,
     ...(request.operation === "generate" || request.jsonSchema !== undefined
       ? {
