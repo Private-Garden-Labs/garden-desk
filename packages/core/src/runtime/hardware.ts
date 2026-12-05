@@ -1,9 +1,10 @@
 import { availableParallelism, cpus, totalmem } from "node:os";
-import { INFERENCE_PROFILE, type InferenceProfile } from "@gardendesk/shared";
+import {
+  HOST_MEMORY_RESERVE_MIB,
+  INFERENCE_PROFILE,
+  type InferenceProfile,
+} from "@gardendesk/shared";
 import { AGENT_WORKER_LIMITS } from "../agent/limits.js";
-
-const GiB = 1024 * 1024 * 1024;
-const MINIMUM_HOST_RESERVE_BYTES = 4 * GiB;
 
 export type InferenceHardwarePolicy =
   | { supported: true; memoryBudgetBytes: number }
@@ -41,7 +42,7 @@ export function resolveAgentSessionCapacity(
   totalMemoryBytes: number = totalmem(),
   hostParallelism: number = availableParallelism(),
 ): number {
-  const hostReserveBytes = MINIMUM_HOST_RESERVE_BYTES;
+  const hostReserveBytes = HOST_MEMORY_RESERVE_MIB * 1024 ** 2;
   const guestBudgetBytes = totalMemoryBytes - inferenceHostMemoryBytes - hostReserveBytes;
   const memorySessions = Math.floor(guestBudgetBytes / AGENT_WORKER_LIMITS.memoryBytes);
   const cpuSessions = Math.floor(hostParallelism / AGENT_WORKER_LIMITS.cpuCount);

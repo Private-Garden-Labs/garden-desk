@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { freemem } from "node:os";
 import { resolve } from "node:path";
 import {
   type AgentRunSnapshot,
@@ -6,6 +7,8 @@ import {
   type AgentTrace,
   type AttachmentSummary,
   DEFAULT_THINKING_LEVEL,
+  HOST_MEMORY_RESERVE_MIB,
+  LOCAL_RUNTIME_ID,
   type SessionDraft,
   type ThinkingLevel,
 } from "@gardendesk/shared";
@@ -72,7 +75,12 @@ export class AgentService {
       AGENT_WORKER_LIMITS,
       guestCapacity,
     );
-    this.runCapacity = new AgentRunCapacity(Math.max(3, guestCapacity));
+    this.runCapacity = new AgentRunCapacity(
+      Math.max(3, guestCapacity),
+      () =>
+        LOCAL_RUNTIME_ID === "basalt" &&
+        freemem() < HOST_MEMORY_RESERVE_MIB * 1024 ** 2 + AGENT_WORKER_LIMITS.memoryBytes,
+    );
     this.summaryQueue = new SessionSummaryQueue(
       inference,
       conversations,
@@ -237,11 +245,18 @@ export class AgentService {
       if (command?.agent !== undefined) this.store.setRunAgent(run.id, command.agent);
       const messages = this.conversations.listMessages(run.sessionId);
       const anchored = this.summaries.load(run.sessionId);
-      if (this.inference.chat === undefined) throw new Error("agent_chat_unavailable");
+      const chat = this.inference.chat?.bind(this.inference);
+      if (chat === undefined) throw new Error("agent_chat_unavailable");
       const result = await runPrimaryAgent({
         reviewCommand: () => this.commands.resolve("/review"),
         ...(command === undefined ? {} : { command }),
-        chat: this.inference.chat.bind(this.inference),
+        chat: async (...args) => {
+          if (this.runCapacity.overLimit) {
+            releaseCapacity?.();
+            releaseCapacity = await this.runCapacity.acquire(signal);
+          }
+          return await chat(...args);
+        },
         contextTokens: "auto",
         database: this.database,
         definitions: this.definitions,
@@ -257,8 +272,21 @@ export class AgentService {
           if (measured) measuredContextTokens = contextAllocatedTokens;
           this.store.setContext(run.id, contextUsedTokens, contextAllocatedTokens);
         },
-        askQuestion: (questions) =>
-          askRunQuestion({ active: this.active, store: this.store, run, signal, questions }),
+        askQuestion: async (questions) => {
+          releaseCapacity?.();
+          releaseCapacity = undefined;
+          try {
+            return await askRunQuestion({
+              active: this.active,
+              store: this.store,
+              run,
+              signal,
+              questions,
+            });
+          } finally {
+            releaseCapacity = await this.runCapacity.acquire(signal);
+          }
+        },
         run,
         sessions: this.sessions,
         signal,

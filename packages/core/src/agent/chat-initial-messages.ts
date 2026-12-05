@@ -1,5 +1,6 @@
 import { type ChatMessage, LAW_DISCLAIMER } from "@gardendesk/shared";
 import { fillPrompt } from "../prompt-files.js";
+import { hostClockSnapshot } from "./chat-current-time.js";
 import type { ChatAgentInput } from "./chat-loop.js";
 
 export function withLawDisclaimer(input: Pick<ChatAgentInput, "laws">, response: string): string {
@@ -34,6 +35,7 @@ function systemText(input: ChatAgentInput): string {
     ...(skills ? [fillPrompt(input.systemPrompt("skills"), { skills })] : []),
     ...(specialists ? [fillPrompt(input.systemPrompt("specialists"), { specialists })] : []),
     ...replyLanguagePrompt(input),
+    ...(input.history?.taskCreatedAt ? [input.systemPrompt("current-time")] : []),
   ].join("\n\n");
 }
 
@@ -48,7 +50,7 @@ export function initialChatMessages(input: ChatAgentInput): ChatMessage[] {
   for (const item of input.history?.messages ?? []) {
     messages.push({
       role: item.role,
-      text: item.content,
+      text: item.role === "user" ? datedTask(item.content, item.createdAt) : item.content,
       ...(item.role === "assistant" ? { toolCalls: [] } : {}),
     } as ChatMessage);
   }
@@ -57,6 +59,13 @@ export function initialChatMessages(input: ChatAgentInput): ChatMessage[] {
         attachments: JSON.stringify(input.attachments),
       })}`
     : "";
-  messages.push({ role: "user", text: `${input.task}${attachments}` });
+  messages.push({
+    role: "user",
+    text: datedTask(`${input.task}${attachments}`, input.history?.taskCreatedAt),
+  });
   return messages;
+}
+
+function datedTask(task: string, createdAt?: string): string {
+  return createdAt ? `${hostClockSnapshot(new Date(createdAt))}\n\n${task}` : task;
 }

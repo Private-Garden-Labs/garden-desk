@@ -16,6 +16,7 @@ export const runtimeModels = {
 } as const;
 
 export type LocalRuntimeId = keyof typeof runtimeModels;
+export const HOST_MEMORY_RESERVE_MIB = 4096;
 const host = globalThis as { process?: { platform?: string }; navigator?: { userAgent: string } };
 const windows =
   host.process?.platform === "win32" ||

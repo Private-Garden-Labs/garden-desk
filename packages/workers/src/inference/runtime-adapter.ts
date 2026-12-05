@@ -1,5 +1,6 @@
 import { dirname, join, resolve } from "node:path";
 import {
+  HOST_MEMORY_RESERVE_MIB,
   INFERENCE_PROFILE,
   LOCAL_RUNTIME_ID,
   type LocalRuntimeId,
@@ -94,6 +95,12 @@ export const runtimeAdapters = {
       context,
       "--max-running",
       "1",
+      "--conversation-cache-mib",
+      String(Math.min(6144, Math.floor(input.memoryBudgetBytes / (4 * 1024 ** 2)))),
+      "--conversation-cache-slots",
+      "2",
+      "--conversation-cache-min-free-mib",
+      String(HOST_MEMORY_RESERVE_MIB),
       "--prefill",
       "1024",
       "--mmap-experts",

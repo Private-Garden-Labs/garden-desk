@@ -9,8 +9,10 @@ import type { InferenceService } from "../runtime/inference.js";
 import { inferenceFailureCode } from "../runtime/inference-errors.js";
 
 export function agentHistory(messages: ConversationMessage[], summary?: AgentSessionSummary) {
+  const taskCreatedAt = messages.at(-1)?.createdAt;
   return {
     messages: messages.slice(summary?.coveredMessageCount ?? 0, -1),
+    ...(taskCreatedAt === undefined ? {} : { taskCreatedAt }),
     ...(summary === undefined ? {} : { summary: summary.text }),
   };
 }
