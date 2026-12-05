@@ -81,7 +81,7 @@ def main():
     vision.attach(engine)
     service = Service(engine, tokenizer_of(files), dialect.template(template), cfg["model_name"],
                       vision=vision, dialect=dialect, grammar=True, more_samplers=True,
-                      sampling_defaults=cfg["sampling"])
+                      sampling_defaults=cfg["sampling"], fit_max_tokens=True)
     handler = make_handler(Router([service]))
 
     class Handler(handler):
