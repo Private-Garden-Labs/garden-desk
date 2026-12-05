@@ -44,14 +44,13 @@ export function initialChatMessages(input: ChatAgentInput): ChatMessage[] {
       role: "user",
       text: fillPrompt(input.systemPrompt("anchored-summary"), { summary: input.history.summary }),
     });
-  } else {
-    for (const item of input.history?.messages ?? []) {
-      messages.push({
-        role: item.role,
-        text: item.content,
-        ...(item.role === "assistant" ? { toolCalls: [] } : {}),
-      } as ChatMessage);
-    }
+  }
+  for (const item of input.history?.messages ?? []) {
+    messages.push({
+      role: item.role,
+      text: item.content,
+      ...(item.role === "assistant" ? { toolCalls: [] } : {}),
+    } as ChatMessage);
   }
   const attachments = input.attachments?.length
     ? `\n${fillPrompt(input.systemPrompt("attachments"), {

@@ -59,7 +59,7 @@ export class AgentService {
     >,
     launcher: CodeAgentLauncher,
     private readonly audit: AuditLog,
-    maximumConcurrentRuns = 1,
+    guestCapacity = 1,
     private readonly definitions = new MarkdownDefinitionLibrary(resolve(process.cwd(), "prompts")),
     private readonly commands = new CommandLibrary(resolve(process.cwd(), "prompts/commands")),
   ) {
@@ -70,9 +70,9 @@ export class AgentService {
       launcher,
       new AgentInputResolver(database, store),
       AGENT_WORKER_LIMITS,
-      maximumConcurrentRuns,
+      guestCapacity,
     );
-    this.runCapacity = new AgentRunCapacity(maximumConcurrentRuns);
+    this.runCapacity = new AgentRunCapacity(Math.max(3, guestCapacity));
     this.summaryQueue = new SessionSummaryQueue(
       inference,
       conversations,
