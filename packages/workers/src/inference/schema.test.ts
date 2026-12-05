@@ -94,6 +94,14 @@ it("lets Splash size the expert cache within a 24 GiB Mac's 18 GiB inference bud
   expect(args[args.indexOf("--ple-memory") + 1]).toBe("256M");
 });
 
+it("backs the advertised Basalt context before sizing the expert cache", () => {
+  const args = serverArguments(
+    { modelPath: "model.basalt", contextTokens: "auto", memoryBudgetBytes: 24 * 1024 ** 3 },
+    runtimeAdapters.basalt,
+  );
+  expect(args[args.indexOf("--kv-resident") + 1]).toBe(args[args.indexOf("--max-context") + 1]);
+});
+
 it("applies the two saved memory settings independently", () => {
   const input = {
     modelPath: "model.gguf",

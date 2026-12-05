@@ -90,6 +90,8 @@ export const runtimeAdapters = {
       "int8",
       "--max-context",
       context,
+      "--kv-resident",
+      context,
       "--max-running",
       "1",
       "--prefill",
