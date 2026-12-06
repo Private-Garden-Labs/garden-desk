@@ -1,4 +1,5 @@
 import type { AuditEventInput } from "@gardendesk/shared";
+import { InferenceWorkerClient } from "@gardendesk/workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { InferencePort } from "./inference.js";
 import type { ModelResolver } from "./models.js";
@@ -109,6 +110,34 @@ describe("M3 queued resident worker", () => {
     expect(executions).toHaveLength(2);
     expect(timeouts).toEqual([300_000, 300_000]);
   });
+});
+
+it("keeps one loading percentage across the runtime handoff", async () => {
+  const models = modelResolver();
+  const samples: Array<number | undefined> = [];
+  const worker = new InferenceWorkerClient(
+    {
+      async launch(): Promise<never> {
+        samples.push((await inference.modelStatus()).loadProgress?.percent);
+        worker.loadProgress = { phase: "loading", percent: 14 };
+        samples.push((await inference.modelStatus()).loadProgress?.percent);
+        throw new Error("end of startup fixture");
+      },
+    },
+    "unused",
+  );
+  const inference = new InferenceSupervisor(
+    worker,
+    models,
+    new ResourceScheduler(12 * GiB),
+    () => {},
+  );
+  models.loadProgress = { phase: "preparing", percent: 99 };
+  samples.push((await inference.modelStatus()).loadProgress?.percent);
+  models.loadProgress = undefined;
+  await expect(inference.generate(generationInput)).rejects.toMatchObject({ code: "worker_crash" });
+  expect(samples).toEqual([49, 50, 57]);
+  expect((await inference.modelStatus()).loadProgress).toBeUndefined();
 });
 
 describe("M3 model preparation containment", () => {

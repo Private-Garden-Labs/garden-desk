@@ -74,11 +74,15 @@ export class ModelResolver {
         ? (bytes: number) => {
             this.loadProgress = {
               phase: "preparing",
-              percent: Math.floor((100 * (prepared + bytes)) / byteLength),
+              percent: Math.max(
+                this.loadProgress?.percent ?? 0,
+                Math.floor((100 * (prepared + bytes)) / byteLength),
+              ),
             };
           }
         : undefined;
     try {
+      progress?.(0);
       for (const file of files) {
         signal?.throwIfAborted();
         await this.cacheFile(file, directory, signal, progress);

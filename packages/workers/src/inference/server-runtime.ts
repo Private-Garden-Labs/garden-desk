@@ -114,10 +114,7 @@ function watchStartupProgress(handle: NativeWorkerHandle, report?: ReportProgres
     }
   };
   stream.on("data", read);
-  return () => {
-    stream.off("data", read);
-    report(undefined);
-  };
+  return () => stream.off("data", read);
 }
 
 export async function startServer(
@@ -126,15 +123,20 @@ export async function startServer(
   input: ServerLaunch & { onLoadProgress?: ReportProgress },
   signal: AbortSignal,
 ) {
-  const target = resolve(input.modelPath);
-  const handle = await launcher.launch({
-    workerEntryPath: entryPath,
-    memoryBudgetBytes: input.memoryBudgetBytes,
-    modelPath: target,
-    readPaths: localRuntime.readPaths(target),
-    serverArguments: serverArguments({ ...input, modelPath: target }),
-  });
-  return waitForServer(handle, signal, input.onLoadProgress);
+  input.onLoadProgress?.({ phase: "loading", percent: 0 });
+  try {
+    const target = resolve(input.modelPath);
+    const handle = await launcher.launch({
+      workerEntryPath: entryPath,
+      memoryBudgetBytes: input.memoryBudgetBytes,
+      modelPath: target,
+      readPaths: localRuntime.readPaths(target),
+      serverArguments: serverArguments({ ...input, modelPath: target }),
+    });
+    return await waitForServer(handle, signal, input.onLoadProgress);
+  } finally {
+    input.onLoadProgress?.(undefined);
+  }
 }
 
 function residentServer(handle: NativeWorkerHandle, initial: ServerStatus) {

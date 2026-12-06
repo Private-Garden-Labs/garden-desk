@@ -29,6 +29,7 @@ import {
   generationMeasurements,
   lastKnownContext,
   modelRuntimeStatus,
+  overallLoadProgress,
 } from "./model-status.js";
 import type { ModelResolver } from "./models.js";
 import type { ResourceScheduler } from "./scheduler.js";
@@ -214,7 +215,7 @@ export class InferenceSupervisor extends ImageInferenceController implements Inf
   async modelStatus() {
     const resident = this.port.residentPlacement?.();
     const loaded = (this.port.residentPlacement ? resident : this.resident) !== undefined;
-    const loadProgress = this.port.loadProgress ?? this.models.loadProgress;
+    const loadProgress = overallLoadProgress(this.port.loadProgress ?? this.models.loadProgress);
     return {
       ...modelRuntimeStatus(this.active.size > 0, loaded, this.measurements),
       ...(loadProgress && { state: "loading" as const, loadProgress }),

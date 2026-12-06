@@ -53,7 +53,7 @@ Desktop (Tauri v2, React)
 - On Windows, the managed 45.4 GB NVFP4 pack contains the generator, tokenizer and image encoder. The same two switches select resident or file-backed experts and SSD or RAM n-gram reads. Basalt reserves one full context on the GPU and can keep two inactive chats' attention caches in RAM while leaving 4 GiB free. Under memory pressure Core admits one task at a time. A task waiting for a user answer gives up its place until answered. Keep the managed model cache on an SSD for SSD reads.
 - Core and the evaluation harness select the same runtime adapter. Each adapter supplies its launcher, readable model files, placement arguments and status requirements. Both serve chat and status over a private connection.
 - The composer offers Auto (default), Off, Low, Medium, High and Extra high. Auto uses the runtime default. Both Qwen4 runtimes use High for Medium.
-- During a cold start, the conversation shows file preparation by bytes, then weight loading by bytes on Windows or warm-up by completed steps on macOS when the runtime reports them.
+- During a cold start, one percentage covers both stages. File preparation by bytes accounts for 0–50%. The display holds at 50% until Windows reports weight-loading bytes or macOS reports warm-up steps, then advances toward 100%.
 - Core reserves 75% of host memory for inference. The default context limit is 65,536 tokens. During generation, Technical Details shows the prompt and generated token count for the selected run.
 
 ## Code Map
