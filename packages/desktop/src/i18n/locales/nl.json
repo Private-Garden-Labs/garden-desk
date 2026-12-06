@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Modelbestanden voorbereiden.",
+  "model.warming": "Het lokale model opwarmen.",
   "model.unsupported": "Niet ondersteund op deze Mac",
   "model.unloaded": "Wordt geladen bij je volgende bericht",
   "model.loading": "Laden op het apparaat",

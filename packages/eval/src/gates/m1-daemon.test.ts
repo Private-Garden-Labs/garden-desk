@@ -12,7 +12,7 @@ import {
   SessionPageSchema,
   SessionSummarySchema,
 } from "@gardendesk/shared";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const temporaryRoots: string[] = [];
 
@@ -173,6 +173,32 @@ describe("M1 daemon and local transport", () => {
     await second.close();
     await core.close();
   });
+});
+
+describe("Windows desktop status polling", () => {
+  it.runIf(process.platform === "win32")(
+    "keeps serving after a desktop status request times out",
+    async () => {
+      const root = await temporaryRoot();
+      const core = await createTestCore(root);
+      const daemon = await startDaemon(core, root);
+      const status = await core.modelStatus();
+      const reply = Promise.withResolvers<typeof status>();
+      const readStatus = vi.spyOn(core, "modelStatus").mockReturnValueOnce(reply.promise);
+      try {
+        await expect(
+          rpcMethod(daemon.endpoint, { method: "model.status", params: {}, timeoutMs: 200 }),
+        ).rejects.toThrow("RPC timed out");
+        expect(readStatus).toHaveBeenCalledOnce();
+        reply.resolve(status);
+        await waitForRpc(daemon.endpoint);
+      } finally {
+        reply.resolve(status);
+        await daemon.close();
+        await core.close();
+      }
+    },
+  );
 });
 
 describe("M1 daemon recovery", () => {

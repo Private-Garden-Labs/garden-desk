@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "جارٍ تجهيز ملفات النموذج.",
+  "model.warming": "جارٍ تهيئة النموذج.",
   "model.unsupported": "غير مدعوم على جهاز Mac هذا",
   "model.unloaded": "يُحمَّل عند إرسال رسالتك التالية",
   "model.loading": "جارٍ التحميل على الجهاز",

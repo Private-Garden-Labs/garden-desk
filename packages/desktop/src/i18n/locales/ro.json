@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Se pregătesc fișierele modelului.",
+  "model.warming": "Se inițializează modelul local.",
   "model.unsupported": "Nu este acceptat pe acest Mac",
   "model.unloaded": "Se încarcă la următorul mesaj",
   "model.loading": "Se încarcă pe dispozitiv",

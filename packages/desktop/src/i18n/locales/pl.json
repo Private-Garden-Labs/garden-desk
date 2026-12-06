@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Przygotowywanie plików modelu.",
+  "model.warming": "Rozgrzewanie modelu lokalnego.",
   "model.unsupported": "Nieobsługiwane na tym Macu",
   "model.unloaded": "Załaduje się przy następnej wiadomości",
   "model.loading": "Ładowanie na urządzeniu",

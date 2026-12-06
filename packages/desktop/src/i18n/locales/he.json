@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "מכין את קובצי המודל.",
+  "model.warming": "מאתחל את המודל המקומי.",
   "model.unsupported": "לא נתמך ב-Mac הזה",
   "model.unloaded": "ייטען עם ההודעה הבאה שלך",
   "model.loading": "נטען במכשיר",

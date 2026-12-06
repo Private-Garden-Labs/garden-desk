@@ -11,6 +11,10 @@ export const initialModelStatus: ModelRuntimeStatus = {
   thinkingSupported: true,
 };
 
+export function modelInUse(model: ModelRuntimeStatus) {
+  return model.state === "busy" || model.state === "loading";
+}
+
 export async function unloadModel(
   api: DesktopApi,
   setModel: (model: ModelRuntimeStatus) => void,
@@ -33,14 +37,20 @@ export function useModelRefresh(
 ) {
   useEffect(() => {
     if (!loaded) return;
-    const refresh = () =>
-      void api
-        .getModelStatus()
-        .then(setModel)
-        .catch(() => undefined);
-    refresh();
-    if (!refreshing) return;
-    const timer = window.setInterval(refresh, 700);
-    return () => window.clearInterval(timer);
+    let active = true;
+    let pending = false;
+    const refresh = async () => {
+      if (pending) return;
+      pending = true;
+      const status = await api.getModelStatus().catch(() => undefined);
+      pending = false;
+      if (active && status) setModel(status);
+    };
+    void refresh();
+    const timer = refreshing ? window.setInterval(refresh, 700) : undefined;
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [api, loaded, refreshing, setModel]);
 }

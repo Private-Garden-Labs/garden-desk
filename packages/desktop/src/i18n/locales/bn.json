@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "মডেলের ফাইল প্রস্তুত করা হচ্ছে।",
+  "model.warming": "মডেলটি চালুর জন্য প্রস্তুত করা হচ্ছে।",
   "model.unsupported": "এই Mac-এ সমর্থিত নয়",
   "model.unloaded": "আপনার পরের বার্তার সাথে লোড হবে",
   "model.loading": "ডিভাইসে লোড হচ্ছে",

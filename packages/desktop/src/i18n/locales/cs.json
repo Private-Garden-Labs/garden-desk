@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Připravují se soubory modelu.",
+  "model.warming": "Zahřívá se model.",
   "model.unsupported": "Na tomto Macu není podporováno",
   "model.unloaded": "Načte se s další zprávou",
   "model.loading": "Načítá se v zařízení",

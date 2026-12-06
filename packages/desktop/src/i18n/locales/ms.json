@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Menyediakan fail model.",
+  "model.warming": "Memanaskan model setempat.",
   "model.unsupported": "Tidak disokong pada Mac ini",
   "model.unloaded": "Dimuatkan dengan mesej anda seterusnya",
   "model.loading": "Memuatkan pada peranti",

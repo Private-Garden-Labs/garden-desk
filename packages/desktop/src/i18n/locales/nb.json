@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Klargjør modellfilene.",
+  "model.warming": "Varmer opp den lokale modellen.",
   "model.unsupported": "Støttes ikke på denne Macen",
   "model.unloaded": "Lastes med neste melding",
   "model.loading": "Laster på enheten",

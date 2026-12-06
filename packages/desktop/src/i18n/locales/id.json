@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Menyiapkan berkas model.",
+  "model.warming": "Memanaskan model lokal.",
   "model.unsupported": "Tidak didukung di Mac ini",
   "model.unloaded": "Dimuat saat Anda mengirim pesan berikutnya",
   "model.loading": "Memuat di perangkat",

@@ -4,6 +4,7 @@ import {
   type InferenceWorkerRequest,
   type InferenceWorkerResponse,
   InferenceWorkerResponseSchema,
+  type ModelLoadProgress,
   type ModelPlacement,
 } from "@gardendesk/shared";
 import { NativeWorkerLaunchError, type NativeWorkerLauncher } from "../native/launcher.js";
@@ -13,6 +14,7 @@ import { waitForDevelopmentHostRecord } from "./development-host-record-wait.js"
 import {
   type InferenceExecution,
   InferenceWorkerError,
+  interruption,
   ResidentWorker,
 } from "./resident-worker.js";
 import { localRuntime, type ServerLaunch } from "./runtime-adapter.js";
@@ -38,18 +40,8 @@ interface ResidentServer {
   launch: ServerLaunch & { placement: ModelPlacement };
 }
 
-function interruption(signal: AbortSignal): InferenceWorkerError {
-  const reason = signal.reason;
-  const timeout =
-    reason instanceof Error &&
-    (reason.name === "TimeoutError" || ("code" in reason && reason.code === "timeout"));
-  return new InferenceWorkerError(
-    timeout ? "timeout" : "cancelled",
-    timeout ? "Inference timed out." : "Inference cancelled.",
-  );
-}
-
 export class InferenceWorkerClient {
+  loadProgress: ModelLoadProgress | undefined;
   private resident: ResidentServer | undefined;
   private encoder: { path: string; worker: ResidentWorker } | undefined;
   private busy = false;
@@ -97,7 +89,15 @@ export class InferenceWorkerClient {
   }
 
   private async start(launch: ResidentServer["launch"], signal: AbortSignal) {
-    const handle = await startServer(this.launcher, this.workerEntryPath, launch, signal);
+    const onLoadProgress = (progress: ModelLoadProgress | undefined) => {
+      this.loadProgress = progress;
+    };
+    const handle = await startServer(
+      this.launcher,
+      this.workerEntryPath,
+      { ...launch, onLoadProgress },
+      signal,
+    );
     const resident = { launch, handle };
     this.resident = resident;
     handle.process.once("close", () => {

@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Valmistellaan mallitiedostoja.",
+  "model.warming": "Lämmitetään paikallista mallia.",
   "model.unsupported": "Ei tuettu tällä Macilla",
   "model.unloaded": "Latautuu seuraavan viestin yhteydessä",
   "model.loading": "Ladataan laitteella",

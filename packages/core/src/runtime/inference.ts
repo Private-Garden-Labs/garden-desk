@@ -8,6 +8,7 @@ import type {
   InferenceWorkerRequest,
   InferenceWorkerResponse,
   JobId,
+  ModelLoadProgress,
   ModelPlacement,
   ModelRuntimeStatus,
   RequestId,
@@ -62,6 +63,7 @@ export interface InferenceExecution {
 }
 
 export interface InferencePort {
+  readonly loadProgress?: ModelLoadProgress | undefined;
   execute(execution: InferenceExecution): Promise<InferenceWorkerResponse>;
   unload(): Promise<boolean>;
   residentPlacement?(): ModelPlacement | undefined;

@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "모델 파일을 준비하는 중입니다.",
+  "model.warming": "로컬 모델을 예열하는 중입니다.",
   "model.unsupported": "이 Mac에서는 지원되지 않습니다",
   "model.unloaded": "다음 메시지를 보낼 때 불러옵니다",
   "model.loading": "기기에서 불러오는 중",

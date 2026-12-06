@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Inihahanda ang mga file ng modelo.",
+  "model.warming": "Inihahanda ang lokal na modelo para tumakbo.",
   "model.unsupported": "Hindi suportado sa Mac na ito",
   "model.unloaded": "Maglo-load kasabay ng susunod mong mensahe",
   "model.loading": "Naglo-load sa device",

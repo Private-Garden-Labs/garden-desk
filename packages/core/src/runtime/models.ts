@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { chmod, lstat, mkdir, realpath, rm } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { type ModelAsset, ModelManifestSchema } from "@gardendesk/shared";
+import { type ModelAsset, type ModelLoadProgress, ModelManifestSchema } from "@gardendesk/shared";
 import catalog from "../../../../assets/models.json" with { type: "json" };
 import { downloadModelFile } from "./model-download.js";
 
@@ -12,11 +12,18 @@ export interface StagedModel {
   dispose(): Promise<void>;
 }
 
-export async function digest(path: string, signal?: AbortSignal): Promise<string> {
+export async function digest(
+  path: string,
+  signal?: AbortSignal,
+  progress?: (bytes: number) => void,
+): Promise<string> {
   const hash = createHash("sha256");
+  let bytes = 0;
   for await (const chunk of createReadStream(path)) {
     signal?.throwIfAborted();
     hash.update(chunk);
+    bytes += chunk.length;
+    progress?.(bytes);
   }
   signal?.throwIfAborted();
   return hash.digest("hex");
@@ -32,6 +39,7 @@ async function cacheDirectory(parent: string, name: string) {
 const assets = ModelManifestSchema.parse(catalog).models;
 
 export class ModelResolver {
+  loadProgress: ModelLoadProgress | undefined;
   private readonly verified = new Map<string, string>();
 
   private constructor(private readonly root: string) {}
@@ -59,36 +67,60 @@ export class ModelResolver {
       .digest("hex");
     const directory = await cacheDirectory(this.root, version);
     const files = family.filter((entry) => entry.id === id || entry.companionFor === id);
-    let byteLength = 0;
-    for (const file of files) {
-      signal?.throwIfAborted();
-      await this.cacheFile(file, directory, signal);
-      byteLength += file.byteLength;
+    const byteLength = files.reduce((total, file) => total + file.byteLength, 0);
+    let prepared = 0;
+    const progress =
+      model.role === "generation"
+        ? (bytes: number) => {
+            this.loadProgress = {
+              phase: "preparing",
+              percent: Math.floor((100 * (prepared + bytes)) / byteLength),
+            };
+          }
+        : undefined;
+    try {
+      for (const file of files) {
+        signal?.throwIfAborted();
+        await this.cacheFile(file, directory, signal, progress);
+        prepared += file.byteLength;
+      }
+    } finally {
+      if (progress) this.loadProgress = undefined;
     }
     return { path: join(directory, model.bundlePath), byteLength, async dispose() {} };
   }
 
-  private async cacheFile(file: ModelAsset, root: string, signal?: AbortSignal) {
+  private async cacheFile(
+    file: ModelAsset,
+    root: string,
+    signal?: AbortSignal,
+    progress?: (bytes: number) => void,
+  ) {
     const components = file.bundlePath.split("/");
     const name = basename(file.bundlePath);
     let directory = root;
     for (const component of components.slice(0, -1))
       directory = await cacheDirectory(directory, component);
     const path = join(directory, name);
-    if (await this.useCachedFile(file, path, signal)) return;
+    if (await this.useCachedFile(file, path, signal, progress)) return;
     try {
-      await downloadModelFile(file, path, signal);
+      await downloadModelFile(file, path, signal, progress);
     } catch (error) {
       if (process.platform !== "win32" || (error as NodeJS.ErrnoException).code !== "EPERM")
         throw error;
-      if (await this.useCachedFile(file, path, signal)) return;
+      if (await this.useCachedFile(file, path, signal, progress)) return;
       throw error;
     }
     const installed = await lstat(path, { bigint: true });
     this.verified.set(path, `${installed.ino}-${installed.ctimeNs}`);
   }
 
-  private async useCachedFile(file: ModelAsset, path: string, signal?: AbortSignal) {
+  private async useCachedFile(
+    file: ModelAsset,
+    path: string,
+    signal?: AbortSignal,
+    progress?: (bytes: number) => void,
+  ) {
     const state = await lstat(path, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== "ENOENT") throw error;
       return undefined;
@@ -100,7 +132,7 @@ export class ModelResolver {
     if (
       state.size === BigInt(file.byteLength) &&
       (state.mode & 0o222n) === 0n &&
-      (await digest(path, signal)) === file.sha256
+      (await digest(path, signal, progress)) === file.sha256
     ) {
       this.verified.set(path, stamp);
       return true;

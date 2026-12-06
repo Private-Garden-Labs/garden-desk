@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "正在准备模型文件。",
+  "model.warming": "正在预热本地模型。",
   "model.unsupported": "此 Mac 不支持",
   "model.unloaded": "发送下一条消息时加载",
   "model.loading": "正在设备上加载",

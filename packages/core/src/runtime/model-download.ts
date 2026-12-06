@@ -25,13 +25,18 @@ async function fetchModelBody(model: ModelAsset, signal?: AbortSignal) {
   throw new Error("model_download_failed");
 }
 
-async function* verifiedBytes(bytes: AsyncIterable<Uint8Array>, model: ModelAsset) {
+async function* verifiedBytes(
+  bytes: AsyncIterable<Uint8Array>,
+  model: ModelAsset,
+  progress?: (bytes: number) => void,
+) {
   const hash = createHash("sha256");
   let size = 0;
   for await (const chunk of bytes) {
     size += chunk.length;
     if (size > model.byteLength) throw new Error("model_integrity_failed");
     hash.update(chunk);
+    progress?.(size);
     yield chunk;
   }
   if (size !== model.byteLength || hash.digest("hex") !== model.sha256) {
@@ -43,12 +48,13 @@ export async function downloadModelFile(
   model: ModelAsset,
   destination: string,
   signal?: AbortSignal,
+  progress?: (bytes: number) => void,
 ) {
   const temporary = `${destination}.${randomUUID()}.tmp`;
   try {
     const body = await fetchModelBody(model, signal);
     const output = createWriteStream(temporary, { flags: "wx", mode: 0o600 });
-    await pipeline(verifiedBytes(body, model), output, { signal });
+    await pipeline(verifiedBytes(body, model, progress), output, { signal });
     await chmod(temporary, 0o400);
     signal?.throwIfAborted();
     await rename(temporary, destination);

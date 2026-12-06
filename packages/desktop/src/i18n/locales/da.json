@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Klargør modellens filer.",
+  "model.warming": "Varmer modellen op.",
   "model.unsupported": "Understøttes ikke på denne Mac",
   "model.unloaded": "Indlæses med din næste besked",
   "model.loading": "Indlæses på enheden",

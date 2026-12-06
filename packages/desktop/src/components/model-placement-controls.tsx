@@ -1,6 +1,7 @@
 import type { ModelRuntimeStatus } from "@gardendesk/shared";
 import { useState } from "react";
 import type { DesktopApi } from "../api.js";
+import { modelInUse } from "../desktop-model.js";
 import { t } from "../i18n/index.js";
 
 interface Props {
@@ -55,7 +56,7 @@ export function ModelPlacementControls({ api, model, setModel, setError }: Props
       {placement.restartRequired && (
         <div className="debug-snapshot-controls">
           <button
-            disabled={pending || model.state === "busy"}
+            disabled={pending || modelInUse(model)}
             onClick={() => void update(api.restartModel(), t("technical.restartFailed"))}
             type="button"
           >

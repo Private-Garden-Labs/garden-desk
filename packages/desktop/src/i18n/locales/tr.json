@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Model dosyaları hazırlanıyor.",
+  "model.warming": "Yerel model ısıtılıyor.",
   "model.unsupported": "Bu Mac'te desteklenmiyor",
   "model.unloaded": "Bir sonraki mesajınızla yüklenir",
   "model.loading": "Cihaza yükleniyor",

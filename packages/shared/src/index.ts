@@ -15,6 +15,7 @@ export * from "./laws.js";
 export {
   type ModelAsset,
   ModelAssetSchema,
+  type ModelLoadProgress,
   type ModelManifest,
   ModelManifestSchema,
   type ModelPlacement,

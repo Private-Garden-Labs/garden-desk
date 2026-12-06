@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "กำลังเตรียมไฟล์โมเดล",
+  "model.warming": "กำลังอุ่นเครื่องโมเดลในอุปกรณ์",
   "model.unsupported": "ไม่รองรับบน Mac เครื่องนี้",
   "model.unloaded": "จะโหลดเมื่อคุณส่งข้อความถัดไป",
   "model.loading": "กำลังโหลดบนอุปกรณ์",

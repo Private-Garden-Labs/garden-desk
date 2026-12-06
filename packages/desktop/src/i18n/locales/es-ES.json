@@ -1,4 +1,6 @@
 {
+  "model.preparingFiles": "Preparando los archivos del modelo.",
+  "model.warming": "Inicializando el modelo local.",
   "model.unsupported": "No compatible con este Mac",
   "model.unloaded": "Se carga con tu próximo mensaje",
   "model.loading": "Cargando en el dispositivo",

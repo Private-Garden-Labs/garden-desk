@@ -26,7 +26,7 @@ export async function inferenceRunContext(
       ...(typeof status?.contextSizeTokens !== "number"
         ? {}
         : { knownContextTokens: status.contextSizeTokens }),
-      modelNeedsLoad: status?.state === "unloaded",
+      modelNeedsLoad: status?.state === "unloaded" || status?.state === "loading",
     };
   } catch {
     return { modelNeedsLoad: false };

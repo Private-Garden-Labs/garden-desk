@@ -27,6 +27,17 @@ export class InferenceWorkerError extends Error {
   }
 }
 
+export function interruption(signal: AbortSignal): InferenceWorkerError {
+  const reason = signal.reason;
+  const timeout =
+    reason instanceof Error &&
+    (reason.name === "TimeoutError" || ("code" in reason && reason.code === "timeout"));
+  return new InferenceWorkerError(
+    timeout ? "timeout" : "cancelled",
+    timeout ? "Inference timed out." : "Inference cancelled.",
+  );
+}
+
 function abortCode(signal?: AbortSignal): "cancelled" | "timeout" {
   if (signal?.reason instanceof DOMException && signal.reason.name === "TimeoutError")
     return "timeout";

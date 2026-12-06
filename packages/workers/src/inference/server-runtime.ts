@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { setTimeout as delay } from "node:timers/promises";
-import { INFERENCE_PROFILE } from "@gardendesk/shared";
+import { INFERENCE_PROFILE, type ModelLoadProgress } from "@gardendesk/shared";
 import type { NativeWorkerHandle, NativeWorkerLauncher } from "../native/launcher.js";
 import { localRuntime, type ServerLaunch, serverArguments } from "./runtime-adapter.js";
 import { ServerError, serverFailure, serverRequest } from "./server-http.js";
@@ -83,10 +84,46 @@ async function confirmCancellation(
   }
 }
 
+type ReportProgress = (progress: ModelLoadProgress | undefined) => void;
+
+function progressPercent(line: string, pattern: RegExp) {
+  const match = pattern.exec(line);
+  if (!match) return undefined;
+  const done = Number(match[1]);
+  const total = Number(match[2]);
+  if (!Number.isSafeInteger(total) || total < 1 || done > total) return undefined;
+  return Math.floor((100 * done) / total);
+}
+
+function watchStartupProgress(handle: NativeWorkerHandle, report?: ReportProgress) {
+  if (!report) return undefined;
+  const weights = handle.engineDiagnostics;
+  const phase = weights ? "loading" : "warming";
+  const stream = weights ?? handle.process.stdout;
+  const pattern = weights
+    ? /^basalt load: weights (\d+) (\d+)$/u
+    : /^\d{2}:\d{2}:\d{2} Warming up · (\d+) of (\d+) steps$/u;
+  const decoder = new StringDecoder("utf8");
+  let pending = "";
+  const read = (chunk: Buffer) => {
+    const lines = (pending + decoder.write(chunk)).split(/\r?\n/u);
+    pending = (lines.pop() ?? "").slice(-128);
+    for (const line of lines) {
+      const percent = progressPercent(line, pattern);
+      if (percent !== undefined) report({ phase, percent });
+    }
+  };
+  stream.on("data", read);
+  return () => {
+    stream.off("data", read);
+    report(undefined);
+  };
+}
+
 export async function startServer(
   launcher: NativeWorkerLauncher,
   entryPath: string,
-  input: ServerLaunch,
+  input: ServerLaunch & { onLoadProgress?: ReportProgress },
   signal: AbortSignal,
 ) {
   const target = resolve(input.modelPath);
@@ -97,7 +134,7 @@ export async function startServer(
     readPaths: localRuntime.readPaths(target),
     serverArguments: serverArguments({ ...input, modelPath: target }),
   });
-  return waitForServer(handle, signal);
+  return waitForServer(handle, signal, input.onLoadProgress);
 }
 
 function residentServer(handle: NativeWorkerHandle, initial: ServerStatus) {
@@ -113,7 +150,11 @@ function residentServer(handle: NativeWorkerHandle, initial: ServerStatus) {
   });
 }
 
-async function waitForServer(handle: NativeWorkerHandle, signal: AbortSignal) {
+async function waitForServer(
+  handle: NativeWorkerHandle,
+  signal: AbortSignal,
+  report?: ReportProgress,
+) {
   let stopped = handle.process.exitCode != null;
   let output = "";
   const record = (chunk: Buffer) => {
@@ -124,6 +165,7 @@ async function waitForServer(handle: NativeWorkerHandle, signal: AbortSignal) {
   };
   handle.process.stderr.on("data", record);
   const diagnostics = handle.engineDiagnostics ?? handle.process.stdout;
+  const stopProgress = watchStartupProgress(handle, report);
   diagnostics.on("data", record);
   handle.process.once("error", stop);
   handle.process.once("close", stop);
@@ -139,6 +181,7 @@ async function waitForServer(handle: NativeWorkerHandle, signal: AbortSignal) {
     await handle.dispose();
     throw error;
   } finally {
+    stopProgress?.();
     diagnostics.off("data", record).resume();
     handle.process.stderr.off("data", record).resume();
   }

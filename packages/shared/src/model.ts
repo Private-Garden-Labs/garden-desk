@@ -107,11 +107,18 @@ export const ModelPlacementSchema = z.object({
 });
 export type ModelPlacement = z.infer<typeof ModelPlacementSchema>;
 
+const ModelLoadProgressSchema = z.object({
+  phase: z.enum(["preparing", "loading", "warming"]),
+  percent: z.number().int().min(0).max(100),
+});
+export type ModelLoadProgress = z.infer<typeof ModelLoadProgressSchema>;
+
 export const ModelRuntimeStatusSchema = z.object({
   modelId: ModelIdSchema,
   name: z.string().min(1),
   state: z.enum(["unsupported", "unloaded", "loading", "ready", "busy"]),
   thinkingSupported: z.boolean(),
+  loadProgress: ModelLoadProgressSchema.optional(),
   placement: ModelPlacementSchema.extend({ restartRequired: z.boolean() }).optional(),
   message: z.string().min(1).optional(),
   memoryBudgetBytes: z.number().int().positive().optional(),
