@@ -138,6 +138,24 @@ function throughput(totals: Totals): Record<string, number | null> {
   };
 }
 
+function scoreTask(task: StressTask, watched: Watched, output: Deliverable) {
+  const scores = task.check(output);
+  const succeeded = watched.snapshot.run.state === "succeeded";
+  const completedAsRequested = task.checkCompletion?.(watched.snapshot);
+  return {
+    succeeded,
+    factCoverage: scores.facts,
+    sourceCoverage: scores.sources,
+    ...(completedAsRequested === undefined ? {} : { completedAsRequested }),
+    taskSuccess:
+      succeeded &&
+      watched.stop === "terminal" &&
+      scores.facts === 1 &&
+      completedAsRequested !== false,
+    report: (scores.note ?? output.text).slice(0, 4_000),
+  };
+}
+
 function resultRow(input: {
   task: StressTask;
   watched: Watched;
@@ -149,9 +167,7 @@ function resultRow(input: {
   const { task, watched, output, durationMs, totals, childSteps } = input;
   const snapshot = watched.snapshot;
   const status = watched.status;
-  const scores = task.check(output);
   const chosen = snapshot.childRuns.map((child) => child.agentId ?? "");
-  const succeeded = snapshot.run.state === "succeeded";
   return {
     label,
     suite: task.suite,
@@ -162,12 +178,9 @@ function resultRow(input: {
     state: snapshot.run.state,
     stop: watched.stop,
     loopCall: watched.loopCall,
-    succeeded,
     deliverableFound: output.bytes.length > 0,
     skills: output.skills,
-    factCoverage: scores.facts,
-    sourceCoverage: scores.sources,
-    taskSuccess: succeeded && watched.stop === "terminal" && scores.facts === 1,
+    ...scoreTask(task, watched, output),
     steps: watched.steps,
     childSteps,
     totalSteps: watched.steps + childSteps,
@@ -185,7 +198,6 @@ function resultRow(input: {
     ...modelFields(status),
     error: snapshot.run.error,
     expectation: task.expectation,
-    report: (scores.note ?? output.text).slice(0, 4_000),
   };
 }
 
