@@ -1,11 +1,9 @@
-import type { ThinkingLevel } from "@gardendesk/shared";
+import { type ThinkingLevel, ThinkingLevelSchema } from "@gardendesk/shared";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { t } from "../i18n/index.js";
 import { Icon } from "./icons.js";
 
 export const thinkingLabel = (level: ThinkingLevel) => t(`effort.${level}`);
-
-const EFFORT_LEVELS: ThinkingLevel[] = ["none", "medium", "xhigh"];
 
 interface EffortControlProps {
   disabled: boolean;
@@ -33,7 +31,7 @@ function EffortMenu({
       }}
       role="listbox"
     >
-      {EFFORT_LEVELS.map((level) => (
+      {ThinkingLevelSchema.options.map((level) => (
         <button
           aria-selected={level === thinking}
           className="effort-option"

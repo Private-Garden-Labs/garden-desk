@@ -42,7 +42,7 @@ function Read-Tool([string]$Command, [string[]]$Arguments) {
 
 function Read-PnpmVersion {
     Push-Location $env:TEMP
-    try { return Read-Tool 'pnpm' @('--version') } finally { Pop-Location }
+    try { return Read-Tool 'pnpm.cmd' @('--version') } finally { Pop-Location }
 }
 
 function Test-Rust {
@@ -165,11 +165,11 @@ try {
             throw 'Docker is not ready with Linux containers. Start Docker and run setup again.'
         }
     }
-    Confirm-Setup 'Install project packages, download missing models and runtime files, build the guest image, and start Garden Desk?'
+    Confirm-Setup 'Install project packages, prepare the pinned Basalt runtime, build the guest image, and start Garden Desk?'
     Remove-Item Env:COREPACK_ENABLE_NETWORK, Env:RUSTUP_AUTO_INSTALL
-    Invoke-Tool 'pnpm' @('install', '--frozen-lockfile', '--prefer-offline')
-    Invoke-Tool 'pnpm' @('setup:assets')
-    Invoke-Tool 'pnpm' @('start')
+    Invoke-Tool 'pnpm.cmd' @('install', '--frozen-lockfile', '--prefer-offline')
+    Invoke-Tool 'pnpm.cmd' @('setup:assets')
+    Invoke-Tool 'pnpm.cmd' @('start')
 } finally {
     Remove-Item $setupTemp -Recurse -Force
 }

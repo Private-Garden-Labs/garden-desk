@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MacOsMicroVmLauncher, WindowsMicroVmLauncher } from "@gardendesk/workers";
+import { MacOsMicroVmLauncher } from "@gardendesk/workers";
 
 async function macReport(): Promise<unknown> {
   const helper = join(
@@ -39,53 +39,11 @@ async function macReport(): Promise<unknown> {
   }
 }
 
-async function windowsReport(): Promise<unknown> {
-  const helper = join(
-    process.cwd(),
-    "packages/workers/native/windows-hcs-helper/.generated/garden-desk-hcs-helper.exe",
-  );
-  const artifacts = join(process.cwd(), "packages/workers/images/.generated/artifacts/x86_64");
-  if (!existsSync(helper) || !existsSync(artifacts)) {
-    return {
-      classification: "compatible_unverified",
-      reason: "Build the signed HCS helper and pinned x86_64 guest before certification.",
-    };
-  }
-  const root = await mkdtemp(join(tmpdir(), "garden-desk-m1-platform-"));
-  try {
-    const input = join(root, "input.txt");
-    await writeFile(input, "probe input");
-    try {
-      return await new WindowsMicroVmLauncher(helper).launchProbe({
-        jobId: randomUUID(),
-        readonlyInputs: [input],
-        limits: {
-          wallTimeMs: 60_000,
-          inputCount: 1,
-          inputBytes: 16 * 1024 * 1024,
-          memoryBytes: 256 * 1024 * 1024,
-          scratchBytes: 8 * 1024 * 1024,
-          outputBytes: 4096,
-          cpuCount: 1,
-        },
-      });
-    } catch (error) {
-      return {
-        classification: "compatible_unverified",
-        reason: error instanceof Error ? error.message : "Windows HCS probe failed.",
-      };
-    }
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-}
-
 async function stageReport(): Promise<unknown> {
   if (process.platform === "darwin" && process.arch === "arm64") return await macReport();
-  if (process.platform === "win32" && process.arch === "x64") return await windowsReport();
   return {
     classification: "unsupported",
-    reason: "M1 certification supports macOS Apple silicon and Windows x64 with Hyper-V.",
+    reason: "The desktop release supports macOS on Apple silicon.",
   };
 }
 

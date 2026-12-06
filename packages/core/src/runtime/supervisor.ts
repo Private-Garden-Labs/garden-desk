@@ -1,4 +1,4 @@
-import type { AuditEventInput, InferenceWorkerRequest } from "@gardendesk/shared";
+import type { AuditEventInput, InferenceWorkerRequest, ModelPlacement } from "@gardendesk/shared";
 import type { InferenceDiagnosticOperation } from "@gardendesk/workers";
 import type {
   ChatInput,
@@ -18,6 +18,7 @@ import {
   inferenceFailurePreservesResident,
 } from "./inference-errors.js";
 import { type ActiveInferenceExecution, inferenceTimeoutMs } from "./inference-timeout.js";
+import type { ModelPlacementSettings } from "./model-placement.js";
 import {
   type ResidentModel,
   releaseResidentModel,
@@ -28,6 +29,7 @@ import {
   generationMeasurements,
   lastKnownContext,
   modelRuntimeStatus,
+  overallLoadProgress,
 } from "./model-status.js";
 import type { ModelResolver } from "./models.js";
 import type { ResourceScheduler } from "./scheduler.js";
@@ -57,6 +59,7 @@ export class InferenceSupervisor extends ImageInferenceController implements Inf
     scheduler: ResourceScheduler,
     audit: AuditAppender,
     imagePort?: ImageInferencePort,
+    private readonly placement?: ModelPlacementSettings,
   ) {
     super(models, scheduler, audit, imagePort);
   }
@@ -97,7 +100,7 @@ export class InferenceSupervisor extends ImageInferenceController implements Inf
     });
     return response;
   }
-  private async prepareModel(
+  protected async prepareModel(
     modelId: string,
     operation: InferenceDiagnosticOperation,
     signal: AbortSignal,
@@ -144,11 +147,10 @@ export class InferenceSupervisor extends ImageInferenceController implements Inf
     let resourcesPrepared = false;
     let lease: ResourceLease | undefined;
     try {
-      this.startTimedExecution(execution, inferenceTimeoutMs(request));
       const resources = await this.resources(request, execution.signal);
       lease = resources.lease;
       resourcesPrepared = true;
-      execution.signal.throwIfAborted();
+      this.startTimedExecution(execution, inferenceTimeoutMs(request));
       const response = await this.execute(request, execution, resources.lease, {
         ...(resources.stagedModel === undefined ? {} : { stagedModel: resources.stagedModel }),
         ...streams,
@@ -211,7 +213,43 @@ export class InferenceSupervisor extends ImageInferenceController implements Inf
   }
 
   async modelStatus() {
-    return modelRuntimeStatus(this.active.size > 0, this.resident !== undefined, this.measurements);
+    const resident = this.port.residentPlacement?.();
+    const loaded = (this.port.residentPlacement ? resident : this.resident) !== undefined;
+    const loadProgress = overallLoadProgress(this.port.loadProgress ?? this.models.loadProgress);
+    return {
+      ...modelRuntimeStatus(this.active.size > 0, loaded, this.measurements),
+      ...(loadProgress && { state: "loading" as const, loadProgress }),
+      ...(this.placement === undefined ? {} : { placement: this.placement.status(resident) }),
+    };
+  }
+
+  async setModelPlacement(key: keyof ModelPlacement, enabled: boolean) {
+    if (!this.placement)
+      throw new InferenceFailure("unsupported", "Model placement is unavailable.");
+    await this.placement.set(key, enabled);
+    return this.modelStatus();
+  }
+
+  async restartModel() {
+    if (this.active.size > 0) throw new InferenceFailure("workspace_busy", "The model is in use.");
+    const execution = this.startExecution();
+    try {
+      await this.slots.runExclusive(async () => {
+        if (!this.placement?.status(this.port.residentPlacement?.()).restartRequired) return;
+        this.startTimedExecution(execution, 300_000);
+        try {
+          if (!(await this.port.restart?.(execution.signal)))
+            throw new InferenceFailure("worker_crash", "The model could not restart.");
+          this.measurements = lastKnownContext(this.measurements);
+        } catch (error) {
+          await this.releaseResident();
+          throw error;
+        }
+      }, execution.signal);
+    } finally {
+      this.finishExecution(execution);
+    }
+    return this.modelStatus();
   }
 
   async unloadModel(): Promise<boolean> {

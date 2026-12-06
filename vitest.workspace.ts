@@ -12,9 +12,6 @@ export default defineConfig({
         },
         test: {
           name: "unit",
-          // Several unit suites drive real SQLite catalogs, daemons, and temporary
-          // workspaces. Windows runners exceed the 5 s default under load, and an
-          // aborted test leaves its catalog open, so cleanup then fails with EBUSY.
           testTimeout: 30_000,
           hookTimeout: 30_000,
           include: [
@@ -33,9 +30,7 @@ export default defineConfig({
             "**/node_modules/**",
             "packages/eval/src/gates/m0-native.test.ts",
             "packages/eval/src/gates/m1-macos-native.test.ts",
-            "packages/eval/src/gates/m1-windows-native.test.ts",
             "packages/eval/src/gates/m2-macos-native.test.ts",
-            "packages/eval/src/gates/m2-windows-native.test.ts",
           ],
         },
       },
@@ -50,10 +45,7 @@ export default defineConfig({
       {
         test: {
           name: "platform",
-          include: [
-            "packages/eval/src/gates/m1-macos-native.test.ts",
-            "packages/eval/src/gates/m1-windows-native.test.ts",
-          ],
+          include: ["packages/eval/src/gates/m1-macos-native.test.ts"],
           exclude: ["**/node_modules/**"],
           fileParallelism: false,
         },
@@ -61,10 +53,7 @@ export default defineConfig({
       {
         test: {
           name: "m2-native",
-          include: [
-            "packages/eval/src/gates/m2-macos-native.test.ts",
-            "packages/eval/src/gates/m2-windows-native.test.ts",
-          ],
+          include: ["packages/eval/src/gates/m2-macos-native.test.ts"],
           exclude: ["**/node_modules/**"],
           fileParallelism: false,
         },

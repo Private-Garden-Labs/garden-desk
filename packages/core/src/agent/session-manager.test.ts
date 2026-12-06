@@ -90,6 +90,22 @@ describe("single-capacity warm agent VM", () => {
   });
 });
 
+it("serves three conversations when only one guest can execute at a time", async () => {
+  const events: string[] = [];
+  const manager = new AgentSessionManager(launcher(events), resolver(events), limits, 1);
+  const sessions = Array.from({ length: 3 }, () => randomUUID());
+  try {
+    await Promise.all(
+      sessions.map((id) => manager.execute(id, { language: "shell", command: "true" })),
+    );
+    expect(events.filter((event) => event.startsWith("execute:"))).toEqual(
+      sessions.map((id) => `execute:${id}`),
+    );
+  } finally {
+    await manager.close();
+  }
+});
+
 describe("memory-bounded parallel agent VMs", () => {
   it("runs different sessions at the configured capacity", async () => {
     const events: string[] = [];

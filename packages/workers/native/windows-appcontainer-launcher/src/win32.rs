@@ -127,7 +127,13 @@ unsafe extern "system" {
     fn SetInformationJobObject(job: Pointer, class: u32, information: Pointer, length: u32) -> i32;
     pub(crate) fn AssignProcessToJobObject(job: Pointer, process: Pointer) -> i32;
     pub(crate) fn ResumeThread(thread: Pointer) -> u32;
-    pub(crate) fn WaitForSingleObject(handle: Pointer, milliseconds: u32) -> u32;
+    pub(crate) fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Pointer;
+    pub(crate) fn WaitForMultipleObjects(
+        count: u32,
+        handles: *const Pointer,
+        all: i32,
+        milliseconds: u32,
+    ) -> u32;
     pub(crate) fn GetExitCodeProcess(process: Pointer, code: *mut u32) -> i32;
     pub(crate) fn TerminateProcess(process: Pointer, code: u32) -> i32;
     pub(crate) fn GetStdHandle(kind: u32) -> Pointer;

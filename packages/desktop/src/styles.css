@@ -3609,6 +3609,19 @@ select:focus-visible {
   background: var(--navigation-hover);
 }
 
+.model-placement-controls {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.model-placement-controls label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.model-placement-controls .skill-switch,
 .skill-row-actions .skill-switch {
   width: 40px;
   height: 24px;
@@ -3621,6 +3634,7 @@ select:focus-visible {
   transition: background 160ms ease;
 }
 
+.model-placement-controls .skill-switch[aria-checked="true"],
 .skill-row-actions .skill-switch[aria-checked="true"] {
   background: var(--accent);
 }
@@ -4518,6 +4532,7 @@ select:focus-visible {
 }
 
 .activity-row-detail pre.thinking-log {
+  max-height: 380px;
   padding: 0;
   border: 0;
   border-radius: 0;
