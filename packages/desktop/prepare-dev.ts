@@ -26,7 +26,7 @@ async function resourcesAreCurrent(): Promise<boolean> {
     const [manifest, latestInput] = await Promise.all([
       stat(requiredOutputs[0] as string),
       Promise.all(inputRoots.map(newestModifiedAt)).then((values) => Math.max(...values)),
-      ...requiredOutputs.slice(1).map(stat),
+      ...requiredOutputs.slice(1).map((path) => stat(path)),
     ]);
     const record = JSON.parse(
       await readFile(join(desktopRoot, ".generated", "sidecar", "build-record.json"), "utf8"),
