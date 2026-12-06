@@ -4532,6 +4532,7 @@ select:focus-visible {
 }
 
 .activity-row-detail pre.thinking-log {
+  max-height: 380px;
   padding: 0;
   border: 0;
   border-radius: 0;
