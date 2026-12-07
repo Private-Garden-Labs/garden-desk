@@ -67,7 +67,7 @@
   "home.demoFrame": "เดโมแบบโต้ตอบของ Garden Desk พร้อมข้อมูลตัวอย่างสมมติ",
   "home.modelTitle": "Qwen4-35B-A3B ทำงานบนคอมพิวเตอร์ของคุณ",
   "home.modelText": "ทำงานออฟไลน์ทั้งหมด ข้อความ การตรวจรูปภาพ และงานกับไฟล์ อยู่บนคอมพิวเตอร์ของคุณ",
-  "home.modelSmall": "macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
+  "home.modelSmall": "macOS (Splash 1.7.8 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
   "home.fact.model": "โมเดล",
   "home.fact.context": "คอนเท็กซ์",
   "home.fact.operation": "การทำงาน",

@@ -67,7 +67,7 @@
   "home.demoFrame": "बनावटी नमूना डेटा के साथ Garden Desk इंटरैक्टिव डेमो",
   "home.modelTitle": "Qwen4-35B-A3B आपके कंप्यूटर पर चलता है।",
   "home.modelText": "यह पूरी तरह ऑफ़लाइन चलता है। टेक्स्ट, इमेज की जाँच और फ़ाइल के काम आपके कंप्यूटर पर ही रहते हैं।",
-  "home.modelSmall": "macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
+  "home.modelSmall": "macOS (Splash 1.7.8 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
   "home.fact.model": "मॉडल",
   "home.fact.context": "कॉन्टेक्स्ट",
   "home.fact.operation": "संचालन",

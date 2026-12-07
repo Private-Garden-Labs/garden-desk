@@ -67,7 +67,7 @@
   "home.demoFrame": "Garden Deskin interaktiivinen demo synteettisellä esimerkkidatalla",
   "home.modelTitle": "Qwen4-35B-A3B toimii tietokoneellasi.",
   "home.modelText": "Se toimii täysin offline-tilassa. Teksti, kuvien tarkastelu ja tiedostotehtävät pysyvät tietokoneellasi.",
-  "home.modelSmall": "macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
+  "home.modelSmall": "macOS (Splash 1.7.8 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
   "home.fact.model": "Malli",
   "home.fact.context": "Konteksti",
   "home.fact.operation": "Toiminta",

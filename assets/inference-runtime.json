@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "runtime": "Splash",
-  "revision": "1.7.6",
+  "revision": "1.7.8",
   "source": "https://github.com/incoai/splash",
   "platforms": {
     "macos-arm64": {
-      "archive": "splash-1.7.6-arm64-macos26.tar.gz",
-      "byteLength": 119738550,
-      "sha256": "c46573ebf623a2a7e54c9a1a8b676783bdca6a9ff013a47cf26743f75ef93765",
-      "url": "https://github.com/incoai/splash/releases/download/1.7.6/splash-1.7.6-arm64-macos26.tar.gz",
+      "archive": "splash-1.7.8-arm64-macos26.tar.gz",
+      "byteLength": 120531586,
+      "sha256": "6d92a0fdf7b4347e19290519750496b11f365ee4033ed5fdb457a72dc63fa1c2",
+      "url": "https://github.com/incoai/splash/releases/download/1.7.8/splash-1.7.8-arm64-macos26.tar.gz",
       "wheels": [
         {
           "name": "onnxruntime",

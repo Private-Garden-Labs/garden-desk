@@ -46,7 +46,7 @@ Desktop (Tauri v2, React)
 
 ## Model And Hardware
 
-- On macOS, use an M3 or later chip, macOS 26.4 or later, and at least 24 GB of unified memory. Splash 1.7.6 serves Qwen4-35B-A3B (UD-Q4_K_M) with its BF16 image projector and the RadixArk DFlash2 draft.
+- On macOS, use an M3 or later chip, macOS 26.4 or later, and at least 24 GB of unified memory. Splash 1.7.8 serves Qwen4-35B-A3B (UD-Q4_K_M) with its BF16 image projector and the RadixArk DFlash2 draft.
 - Core installs each model on first use and reuses the verified files. The macOS generator and its companion files need about 36.9 GB on disk. Law search and company packs use the separate Qwen3-Embedding-0.6B CPU encoder with ONNX Runtime. Its files need about 625 MB.
 - On a Mac below 48 GB, Splash sizes its expert cache automatically (`--expert-memory auto`). From 48 GB up, it keeps all experts in RAM by default (`--expert-memory off`). The n-gram table defaults to SSD with a 256 MiB RAM cache. Technical Details saves overrides for both switches. Select **Restart to apply** to change a running model. Chat was verified on a 48 GB Mac. The 24 GB admission threshold still awaits a live hardware check.
 - Chat and image inspection share one model process.

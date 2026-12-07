@@ -67,7 +67,7 @@
   "home.demoFrame": "Interactive na demo ng Garden Desk na may synthetic na sample data",
   "home.modelTitle": "Tumatakbo ang Qwen4-35B-A3B sa computer mo.",
   "home.modelText": "Tumatakbo ito nang ganap na offline. Nananatili sa computer mo ang teksto, pagsusuri ng larawan, at mga gawain sa file.",
-  "home.modelSmall": "macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
+  "home.modelSmall": "macOS (Splash 1.7.8 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
   "home.fact.model": "Model",
   "home.fact.context": "Context",
   "home.fact.operation": "Operasyon",

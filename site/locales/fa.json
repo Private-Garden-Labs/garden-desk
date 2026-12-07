@@ -67,7 +67,7 @@
   "home.demoFrame": "نسخه نمایشی تعاملی Garden Desk با داده‌های نمونه ساختگی",
   "home.modelTitle": "Qwen4-35B-A3B روی رایانه شما اجرا می‌شود.",
   "home.modelText": "کاملاً آفلاین اجرا می‌شود. متن، بررسی تصویر و کار با فایل‌ها روی رایانه شما می‌ماند.",
-  "home.modelSmall": "macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
+  "home.modelSmall": "macOS (Splash 1.7.8 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
   "home.fact.model": "مدل",
   "home.fact.context": "زمینه",
   "home.fact.operation": "نحوه اجرا",

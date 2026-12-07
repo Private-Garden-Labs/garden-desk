@@ -103,7 +103,7 @@
     },
     {
       "name": "Splash",
-      "version": "1.7.6",
+      "version": "1.7.8",
       "license": "Apache-2.0",
       "use": "packaged_private_inference_runtime"
     },

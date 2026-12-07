@@ -67,7 +67,7 @@
   "home.demoFrame": "合成サンプルデータを使った Garden Desk のインタラクティブなデモ",
   "home.modelTitle": "Qwen4-35B-A3B は、あなたのコンピューターで動きます。",
   "home.modelText": "完全にオフラインで動作します。テキスト、画像の確認、ファイル作業は、すべてあなたのコンピューターの中で完結します。",
-  "home.modelSmall": "macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
+  "home.modelSmall": "macOS (Splash 1.7.8 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
   "home.fact.model": "モデル",
   "home.fact.context": "コンテキスト",
   "home.fact.operation": "動作",

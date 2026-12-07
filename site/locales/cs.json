@@ -67,7 +67,7 @@
   "home.demoFrame": "Interaktivní demo Garden Desk se syntetickými ukázkovými daty",
   "home.modelTitle": "Qwen4-35B-A3B běží na vašem počítači.",
   "home.modelText": "Běží zcela offline. Text, prohlížení obrázků i práce se soubory zůstávají na vašem počítači.",
-  "home.modelSmall": "macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
+  "home.modelSmall": "macOS (Splash 1.7.8 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
   "home.fact.model": "Model",
   "home.fact.context": "Kontext",
   "home.fact.operation": "Provoz",

@@ -67,7 +67,7 @@
   "home.demoFrame": "عرض Garden Desk التفاعلي ببيانات نموذجية اصطناعية",
   "home.modelTitle": "يعمل Qwen4-35B-A3B على حاسوبك.",
   "home.modelText": "يعمل دون اتصال بالكامل. النصوص وفحص الصور ومهام الملفات تبقى على حاسوبك.",
-  "home.modelSmall": "macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
+  "home.modelSmall": "macOS (Splash 1.7.8 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
   "home.fact.model": "النموذج",
   "home.fact.context": "السياق",
   "home.fact.operation": "التشغيل",

@@ -67,7 +67,7 @@
   "home.demoFrame": "使用合成示例数据的 Garden Desk 交互式演示",
   "home.modelTitle": "Qwen4-35B-A3B 在你的电脑上运行。",
   "home.modelText": "完全离线运行。文本、图像检查和文件任务，都留在你的电脑上。",
-  "home.modelSmall": "macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
+  "home.modelSmall": "macOS (Splash 1.7.8 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
   "home.fact.model": "模型",
   "home.fact.context": "上下文",
   "home.fact.operation": "运行方式",

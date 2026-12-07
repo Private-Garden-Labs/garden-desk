@@ -3,7 +3,7 @@ export const runtimeModels = {
     modelId: "qwen4-35b-a3b-ud-q4_k_m",
     serverModel: "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
     projectorId: "qwen4-35b-a3b-mmproj-bf16",
-    runtimeBuild: "splash@1.7.6",
+    runtimeBuild: "splash@1.7.8",
     speculation: "DFlash2",
   },
   basalt: {

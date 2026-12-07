@@ -67,7 +67,7 @@
   "home.demoFrame": "Demonstrație interactivă Garden Desk cu date de exemplu sintetice",
   "home.modelTitle": "Qwen4-35B-A3B rulează pe computerul tău.",
   "home.modelText": "Rulează complet offline. Textul, inspecția imaginilor și sarcinile cu fișiere rămân pe computerul tău.",
-  "home.modelSmall": "macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
+  "home.modelSmall": "macOS (Splash 1.7.8 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
   "home.fact.model": "Model",
   "home.fact.context": "Context",
   "home.fact.operation": "Funcționare",

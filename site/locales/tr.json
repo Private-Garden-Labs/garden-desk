@@ -67,7 +67,7 @@
   "home.demoFrame": "Sentetik örnek verili Garden Desk etkileşimli demosu",
   "home.modelTitle": "Qwen4-35B-A3B bilgisayarında çalışır.",
   "home.modelText": "Tamamen çevrimdışı çalışır. Metin, görsel inceleme ve dosya görevleri bilgisayarında kalır.",
-  "home.modelSmall": "macOS (Splash 1.7.6 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
+  "home.modelSmall": "macOS (Splash 1.7.8 · UD-Q4_K_M · RadixArk DFlash2) / Windows (Basalt · NVFP4)",
   "home.fact.model": "Model",
   "home.fact.context": "Bağlam",
   "home.fact.operation": "Çalışma",
