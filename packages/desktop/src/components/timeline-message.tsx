@@ -5,7 +5,9 @@ import type {
 } from "@gardendesk/shared";
 import { useEffect, useRef, useState } from "react";
 import Markdown, { type Components } from "react-markdown";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math-extended";
 import type { ArtifactSaveResult } from "../artifact-actions.js";
 import { t } from "../i18n/index.js";
 import { rehypeLawCitations } from "../law-citations.js";
@@ -78,8 +80,24 @@ function AssistantResponse({ children, streaming }: { children: string; streamin
       <Markdown
         components={assistantMarkdownComponents}
         disallowedElements={["a", "img"]}
-        rehypePlugins={[rehypeLawCitations(citations)]}
-        remarkPlugins={[remarkGfm]}
+        rehypePlugins={[
+          rehypeLawCitations(citations),
+          [rehypeKatex, { output: "mathml", trust: false, maxSize: 10 }],
+        ]}
+        remarkPlugins={[remarkGfm, [remarkMath, { singleDollarTextMath: false }]]}
+        remarkRehypeOptions={{
+          handlers: {
+            inlineMath(_state, node) {
+              const display = children.startsWith("$$", node.position.start.offset);
+              return {
+                type: "element",
+                tagName: "code",
+                properties: { className: [display ? "math-display" : "math-inline"] },
+                children: [{ type: "text", value: node.value }],
+              };
+            },
+          },
+        }}
         skipHtml
         unwrapDisallowed
       >

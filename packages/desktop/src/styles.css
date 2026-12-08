@@ -1450,6 +1450,12 @@ select:focus-visible {
   margin-bottom: 0;
 }
 
+.assistant-markdown .katex:has(> math[display="block"]) {
+  display: block;
+  overflow-x: auto;
+  padding-block: 0.35em;
+}
+
 .assistant-markdown h1,
 .assistant-markdown h2,
 .assistant-markdown h3,

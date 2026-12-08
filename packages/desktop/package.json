@@ -20,7 +20,9 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
-    "remark-gfm": "4.0.1"
+    "rehype-katex": "7.0.1",
+    "remark-gfm": "4.0.1",
+    "remark-math-extended": "6.1.1"
   },
   "devDependencies": {
     "@types/react": "19.3.0",

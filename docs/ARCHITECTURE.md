@@ -21,6 +21,7 @@ Desktop (Tauri v2, React)
 
 ## Agent
 
+- The desktop displays LaTeX equations in assistant replies with native MathML. Use `\(...\)` for inline math and `$$...$$` or `\[...\]` for display math. Single dollar signs remain available for prices.
 - Prompts live in `prompts/`: agents, commands, skills, and system text. They are packaged, hashed, and verified with the app.
 - The main agent has up to 40 turns. Its tools are `bash`, `python`, `node`, `read`, `glob`, `grep`, `list`, `write`, `edit`, `image`, `skill`, `task`, `question`, and `review`. `read` returns numbered text for DOC, DOCX, and PDF through one fixed guest extraction.
 - `task` runs one specialist child at a time in the same VM. The specialists are general, explore, matter chronology, contract obligations, document comparison, and financial review.
