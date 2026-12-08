@@ -15,6 +15,13 @@ export const runtimeModels = {
   },
 } as const;
 
+const commonSampling = { top_k: 20, min_p: 0, repetition_penalty: 1 } as const;
+
+export const QWEN4_SAMPLING = {
+  thinking: { ...commonSampling, temperature: 1, top_p: 0.95, presence_penalty: 0 },
+  nonThinking: { ...commonSampling, temperature: 0.7, top_p: 0.8, presence_penalty: 1.5 },
+} as const;
+
 export type LocalRuntimeId = keyof typeof runtimeModels;
 export const HOST_MEMORY_RESERVE_MIB = 4096;
 const host = globalThis as { process?: { platform?: string }; navigator?: { userAgent: string } };

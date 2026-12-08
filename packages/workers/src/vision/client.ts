@@ -1,6 +1,6 @@
 // biome-ignore lint/style/noRestrictedImports: Core supplies a staged image; this boundary sends its bytes to the private server.
 import { readFile } from "node:fs/promises";
-import { INFERENCE_PROFILE } from "@gardendesk/shared";
+import { INFERENCE_PROFILE, QWEN4_SAMPLING } from "@gardendesk/shared";
 import { completeChat } from "../inference/server-chat.js";
 import type { NativeWorkerHandle } from "../native/launcher.js";
 
@@ -37,11 +37,7 @@ export async function inspectServerImage(
         },
       ],
       max_tokens: INFERENCE_PROFILE.imageTokens,
-      temperature: 0.7,
-      top_p: 0.8,
-      top_k: 20,
-      min_p: 0,
-      presence_penalty: 1.5,
+      ...QWEN4_SAMPLING.nonThinking,
       reasoning_effort: "none",
     },
     signal,

@@ -80,7 +80,7 @@ site/              website, admin, and blog; page copy in 28 languages in site/l
 - Hostile files and agent code run only in the no-network microVM. GPU inference stays host-native inside an OS sandbox.
 - Core is TypeScript on Node.js. Rust and Swift own only OS capabilities.
 - The desktop is Tauri v2 and React with a thin Rust host. This replaced an earlier Electron plan.
-- Sampling follows the model card: temperature 1 for chat, with greedy decoding only for JSON. There is no separate output token limit.
+- Sampling follows the [Qwen4 model card](https://huggingface.co/Qwen/Qwen4-35B-A3B#best-practices). With thinking on, the default temperature is 1. With thinking off, the temperature is 0.7. Structured generation and image inspection use the off settings. There is no separate output token limit.
 - Product contracts do not depend on one model family. Each model, runtime, and hardware combination is certified on its own.
 - Garden Desk is licensed Apache-2.0. Contributions use a DCO sign-off with no CLA.
 

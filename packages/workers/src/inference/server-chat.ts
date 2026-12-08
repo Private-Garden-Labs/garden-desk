@@ -4,7 +4,7 @@ import type {
   InferencePerformance,
   StructuredGenerationRequest,
 } from "@gardendesk/shared";
-import { INFERENCE_PROFILE } from "@gardendesk/shared";
+import { INFERENCE_PROFILE, QWEN4_SAMPLING } from "@gardendesk/shared";
 import type { NativeWorkerHandle } from "../native/launcher.js";
 import { ServerError, serverRequest } from "./server-http.js";
 
@@ -153,29 +153,21 @@ export async function completeChat(
   return result(reply, streams, began);
 }
 
-const THINKING_SAMPLING = { top_p: 0.95, top_k: 20, min_p: 0, presence_penalty: 0 };
-const NON_THINKING_SAMPLING = { top_p: 0.8, top_k: 20, min_p: 0, presence_penalty: 1.5 };
-
-function sampling(request: ChatGenerationRequest | StructuredGenerationRequest) {
-  if (request.operation === "generate") return { temperature: 0, ...THINKING_SAMPLING };
-  if (request.thinking === "none") return { temperature: 0.7, ...NON_THINKING_SAMPLING };
-  return { temperature: request.temperature, ...THINKING_SAMPLING };
-}
-
 export function chatBody(
   request: ChatGenerationRequest | StructuredGenerationRequest,
   streams: ChatStreams,
 ) {
+  const effort = request.operation === "generate" ? "none" : request.thinking;
   return {
     messages:
       request.operation === "chat"
         ? serverMessages(request.messages, streams.reasoning)
         : [{ role: "user", content: request.prompt }],
     max_tokens: request.maxTokens,
-    ...sampling(request),
-    ...(request.operation === "chat" && request.thinking === "auto"
-      ? {}
-      : { reasoning_effort: request.operation === "generate" ? "none" : request.thinking }),
+    ...(request.operation === "chat" && effort !== "none"
+      ? { ...QWEN4_SAMPLING.thinking, temperature: request.temperature }
+      : QWEN4_SAMPLING.nonThinking),
+    ...(effort === "auto" ? {} : { reasoning_effort: effort }),
     preserve_thinking: false,
     ...(request.operation === "generate" || request.jsonSchema !== undefined
       ? {

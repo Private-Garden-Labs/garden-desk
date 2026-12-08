@@ -69,20 +69,25 @@ it("uses the model card sampling values", () => {
       temperature: 1,
       thinking,
     });
-  expect(chatBody(chat("medium"), {})).toMatchObject({
-    temperature: 1,
-    top_p: 0.95,
-    top_k: 20,
-    min_p: 0,
-    presence_penalty: 0,
-  });
-  expect(chatBody(chat("none"), {})).toMatchObject({
+  const common = { top_k: 20, min_p: 0, repetition_penalty: 1 };
+  for (const effort of ["auto", "low", "medium", "high", "xhigh"] as const) {
+    expect(chatBody(chat(effort), {})).toMatchObject({
+      ...common,
+      temperature: 1,
+      top_p: 0.95,
+      presence_penalty: 0,
+    });
+  }
+  const off = {
+    ...common,
     temperature: 0.7,
     top_p: 0.8,
     presence_penalty: 1.5,
-  });
+    reasoning_effort: "none",
+  };
+  expect(chatBody(chat("none"), {})).toMatchObject(off);
   const structured = StructuredGenerationRequestSchema.parse({ ...request, contextSize: "auto" });
-  expect(chatBody(structured, {}).temperature).toBe(0);
+  expect(chatBody(structured, {})).toMatchObject(off);
 });
 
 it("lets Splash size the expert cache within a 24 GiB Mac's 18 GiB inference budget", () => {

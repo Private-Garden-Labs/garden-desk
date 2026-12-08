@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { totalmem } from "node:os";
 import { join, resolve } from "node:path";
 import { ModelResolver } from "@gardendesk/core";
-import { INFERENCE_PROFILE } from "@gardendesk/shared";
+import { INFERENCE_PROFILE, QWEN4_SAMPLING } from "@gardendesk/shared";
 import { localRuntime, serverRequest, startServer } from "@gardendesk/workers";
 import {
   type ChoiceCase,
@@ -40,7 +40,10 @@ const contexts = (argument("--contexts") ?? String(INFERENCE_PROFILE.minimumCont
   .split(",")
   .map(Number);
 const outputDirectory = join(repository, "packages/eval/.generated/model-comparison");
-const thinking = { chat_template_kwargs: { enable_thinking: false } };
+const nonThinking = {
+  ...QWEN4_SAMPLING.nonThinking,
+  chat_template_kwargs: { enable_thinking: false },
+};
 
 function argument(name: string): string | undefined {
   const index = process.argv.indexOf(name);
@@ -109,7 +112,7 @@ function firstCall(reply: Json): { name: string; params: Json } | undefined {
 }
 
 async function chat(server: Server, body: Json): Promise<Json> {
-  return await server.ask("/v1/chat/completions", { temperature: 0, ...body });
+  return await server.ask("/v1/chat/completions", { ...QWEN4_SAMPLING.thinking, ...body });
 }
 
 async function throughput(server: Server) {
@@ -119,8 +122,8 @@ async function throughput(server: Server) {
     "Write a plain-language explanation of about 400 words on how a notice period in a lease agreement works.";
   const results: Json = {};
   for (const [name, content, extra] of [
-    ["code", code, thinking],
-    ["prose", prose, thinking],
+    ["code", code, nonThinking],
+    ["prose", prose, nonThinking],
     ["code_thinking", code, {}],
   ] as const) {
     const reply = await chat(server, {
@@ -143,7 +146,7 @@ async function throughput(server: Server) {
       },
     ],
     max_tokens: 64,
-    ...thinking,
+    ...nonThinking,
   });
   results.long_prefill = { ...timings(reply), usage: reply.usage };
   return results;
