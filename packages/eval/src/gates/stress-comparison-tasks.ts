@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { AgentRunSnapshot } from "@gardendesk/shared";
 import { cases as direct } from "../stress/direct-work-cases.js";
 import {
   createDocxCorpus,
@@ -31,6 +32,7 @@ export interface StressTask {
   prepare(sourceDir: string): Promise<unknown>;
   afterGrant(sourceDir: string): Promise<unknown>;
   check(output: Deliverable): { facts: number; sources: number; note?: string };
+  checkCompletion?(snapshot: AgentRunSnapshot): boolean;
 }
 
 export interface Deliverable {

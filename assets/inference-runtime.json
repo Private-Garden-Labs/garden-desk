@@ -1,138 +1,41 @@
 {
   "schemaVersion": 1,
-  "runtime": "llama.cpp",
-  "revision": "prism-b12232-f702476",
-  "source": "https://github.com/PrismML-Eng/llama.cpp",
+  "runtime": "Splash",
+  "revision": "1.7.8",
+  "source": "https://github.com/incoai/splash",
   "platforms": {
     "macos-arm64": {
-      "archive": "llama-prism-b12232-f702476-bin-macos-arm64.tar.gz",
-      "byteLength": 13217281,
-      "sha256": "d39332891793dfcaf690ed86a783bd3eda30c5a855c453c179a197236243e19d",
-      "url": "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/llama-prism-b12232-f702476-bin-macos-arm64.tar.gz",
-      "stagedSha256": "d90162f307e150492b52fa85deefd988796ace6ba70bed68200ab88f976abbef",
-      "files": {
-        "llama-prism-b12232-f702476/libllama-common.0.7.0.dylib": "libllama-common.0.dylib",
-        "llama-prism-b12232-f702476/libmtmd.0.7.0.dylib": "libmtmd.0.dylib",
-        "llama-prism-b12232-f702476/libllama.0.7.0.dylib": "libllama.0.dylib",
-        "llama-prism-b12232-f702476/libggml-base.0.27.0.dylib": "libggml-base.0.dylib",
-        "llama-prism-b12232-f702476/libggml.0.27.0.dylib": "libggml.0.dylib",
-        "llama-prism-b12232-f702476/libggml-cpu.0.27.0.dylib": "libggml-cpu.0.dylib",
-        "llama-prism-b12232-f702476/libggml-metal.0.27.0.dylib": "libggml-metal.0.dylib",
-        "llama-prism-b12232-f702476/libggml-blas.0.27.0.dylib": "libggml-blas.0.dylib",
-        "llama-prism-b12232-f702476/libggml-rpc.0.27.0.dylib": "libggml-rpc.0.dylib",
-        "llama-prism-b12232-f702476/llama-server": "llama-server",
-        "llama-prism-b12232-f702476/libllama-server-impl.dylib": "libllama-server-impl.dylib",
-        "llama-prism-b12232-f702476/libllama-fit-params-impl.dylib": "libllama-fit-params-impl.dylib"
-      },
-      "executable": "llama-server"
-    },
-    "windows-cuda-x64": {
-      "archive": "llama-prism-b12232-f702476-bin-win-cuda-13.3-x64.zip",
-      "byteLength": 218615991,
-      "sha256": "20601cbf586ca4383b6c0cd9fc8020d24a45b5240da37b445bd01cf4676c5a6c",
-      "url": "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/llama-prism-b12232-f702476-bin-win-cuda-13.3-x64.zip",
-      "stagedSha256": "6db79dcbf9456164358fd628190dcd5e60e1a00e1da1b42c3ce76a28c9eb4bb9",
-      "files": {
-        "ggml-base.dll": "ggml-base.dll",
-        "ggml-cpu-alderlake.dll": "ggml-cpu-alderlake.dll",
-        "ggml-cpu-cannonlake.dll": "ggml-cpu-cannonlake.dll",
-        "ggml-cpu-cascadelake.dll": "ggml-cpu-cascadelake.dll",
-        "ggml-cpu-haswell.dll": "ggml-cpu-haswell.dll",
-        "ggml-cpu-icelake.dll": "ggml-cpu-icelake.dll",
-        "ggml-cpu-sandybridge.dll": "ggml-cpu-sandybridge.dll",
-        "ggml-cpu-skylakex.dll": "ggml-cpu-skylakex.dll",
-        "ggml-cpu-sse42.dll": "ggml-cpu-sse42.dll",
-        "ggml-cpu-ssse3.dll": "ggml-cpu-ssse3.dll",
-        "ggml-cpu-x64.dll": "ggml-cpu-x64.dll",
-        "ggml-cuda.dll": "ggml-cuda.dll",
-        "ggml-rpc.dll": "ggml-rpc.dll",
-        "ggml.dll": "ggml.dll",
-        "llama-common.dll": "llama-common.dll",
-        "llama-fit-params-impl.dll": "llama-fit-params-impl.dll",
-        "llama-server-impl.dll": "llama-server-impl.dll",
-        "llama-server.exe": "llama-server.exe",
-        "llama.dll": "llama.dll",
-        "mtmd.dll": "mtmd.dll"
-      },
-      "executable": "llama-server.exe",
-      "dependencies": [
+      "archive": "splash-1.7.8-arm64-macos26.tar.gz",
+      "byteLength": 120531586,
+      "sha256": "6d92a0fdf7b4347e19290519750496b11f365ee4033ed5fdb457a72dc63fa1c2",
+      "url": "https://github.com/incoai/splash/releases/download/1.7.8/splash-1.7.8-arm64-macos26.tar.gz",
+      "wheels": [
         {
-          "archive": "cudart-llama-bin-win-cuda-13.3-x64.zip",
-          "byteLength": 390970417,
-          "sha256": "1462a050eb4c684921ba51dcc4cc488a036674c3e73e9945ee705b854808d03e",
-          "url": "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/cudart-llama-bin-win-cuda-13.3-x64.zip",
-          "files": {
-            "cublas64_13.dll": "cublas64_13.dll",
-            "cublasLt64_13.dll": "cublasLt64_13.dll",
-            "cudart64_13.dll": "cudart64_13.dll"
-          }
+          "name": "onnxruntime",
+          "version": "1.32.0",
+          "license": "MIT",
+          "archive": "onnxruntime-1.32.0-cp313-cp313-macosx_14_0_arm64.whl",
+          "url": "https://files.pythonhosted.org/packages/f1/0c/97eb4ac42266545d7630e8231f8cc969f5c3f144d2ee6cb568ef45f81360/onnxruntime-1.32.0-cp313-cp313-macosx_14_0_arm64.whl",
+          "byteLength": 22518865,
+          "sha256": "27bf5dad46355a8a435c9c4e1556464d99ca834ea44e0f452909712068b8821b"
         },
         {
-          "archive": "Microsoft.VCLibs.x64.14.00.Desktop.appx",
-          "byteLength": 6764349,
-          "sha256": "b56a9101f706f9d95f815f5b7fa6efbac972e86573d378b96a07cff5540c5961",
-          "url": "https://download.microsoft.com/download/4/7/c/47c6134b-d61f-4024-83bd-b9c9ea951c25/Microsoft.VCLibs.x64.14.00.Desktop.appx",
-          "files": {
-            "msvcp140.dll": "msvcp140.dll",
-            "vcomp140.dll": "vcomp140.dll",
-            "vcruntime140.dll": "vcruntime140.dll",
-            "vcruntime140_1.dll": "vcruntime140_1.dll"
-          }
-        }
-      ]
-    },
-    "windows-hip-x64": {
-      "archive": "llama-prism-b12232-f702476-bin-win-hip-radeon-x64.zip",
-      "byteLength": 387893302,
-      "sha256": "c897c13c16884129a4d89583adf8ef609d45fdc32b023b0392623ae3f5df1ddf",
-      "url": "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12232-f702476/llama-prism-b12232-f702476-bin-win-hip-radeon-x64.zip",
-      "stagedSha256": "2532dda4d7e50df6fc58cb075381243251505350f1fc4d668921ed03a69d52a2",
-      "files": {
-        "ggml-base.dll": "ggml-base.dll",
-        "ggml-cpu-alderlake.dll": "ggml-cpu-alderlake.dll",
-        "ggml-cpu-cannonlake.dll": "ggml-cpu-cannonlake.dll",
-        "ggml-cpu-cascadelake.dll": "ggml-cpu-cascadelake.dll",
-        "ggml-cpu-cooperlake.dll": "ggml-cpu-cooperlake.dll",
-        "ggml-cpu-haswell.dll": "ggml-cpu-haswell.dll",
-        "ggml-cpu-icelake.dll": "ggml-cpu-icelake.dll",
-        "ggml-cpu-ivybridge.dll": "ggml-cpu-ivybridge.dll",
-        "ggml-cpu-piledriver.dll": "ggml-cpu-piledriver.dll",
-        "ggml-cpu-sandybridge.dll": "ggml-cpu-sandybridge.dll",
-        "ggml-cpu-sapphirerapids.dll": "ggml-cpu-sapphirerapids.dll",
-        "ggml-cpu-skylakex.dll": "ggml-cpu-skylakex.dll",
-        "ggml-cpu-sse42.dll": "ggml-cpu-sse42.dll",
-        "ggml-cpu-ssse3.dll": "ggml-cpu-ssse3.dll",
-        "ggml-cpu-x64.dll": "ggml-cpu-x64.dll",
-        "ggml-cpu-zen4.dll": "ggml-cpu-zen4.dll",
-        "ggml-hip.dll": "ggml-hip.dll",
-        "ggml-rpc.dll": "ggml-rpc.dll",
-        "ggml.dll": "ggml.dll",
-        "libhipblas.dll": "libhipblas.dll",
-        "libhipblaslt.dll": "libhipblaslt.dll",
-        "llama-common.dll": "llama-common.dll",
-        "llama-fit-params-impl.dll": "llama-fit-params-impl.dll",
-        "llama-server-impl.dll": "llama-server-impl.dll",
-        "llama-server.exe": "llama-server.exe",
-        "llama.dll": "llama.dll",
-        "mtmd.dll": "mtmd.dll",
-        "rocblas.dll": "rocblas.dll"
-      },
-      "directories": {
-        "hipblaslt/library": "hipblaslt/library",
-        "rocblas/library": "rocblas/library"
-      },
-      "executable": "llama-server.exe",
-      "dependencies": [
+          "name": "flatbuffers",
+          "version": "25.12.19",
+          "license": "Apache-2.0",
+          "archive": "flatbuffers-25.12.19-py2.py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl",
+          "byteLength": 26661,
+          "sha256": "7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4"
+        },
         {
-          "archive": "Microsoft.VCLibs.x64.14.00.Desktop.appx",
-          "byteLength": 6764349,
-          "sha256": "b56a9101f706f9d95f815f5b7fa6efbac972e86573d378b96a07cff5540c5961",
-          "url": "https://download.microsoft.com/download/4/7/c/47c6134b-d61f-4024-83bd-b9c9ea951c25/Microsoft.VCLibs.x64.14.00.Desktop.appx",
-          "files": {
-            "msvcp140.dll": "msvcp140.dll",
-            "vcruntime140.dll": "vcruntime140.dll",
-            "vcruntime140_1.dll": "vcruntime140_1.dll"
-          }
+          "name": "protobuf",
+          "version": "7.36.2",
+          "license": "BSD-3-Clause",
+          "archive": "protobuf-7.36.2-py3-none-any.whl",
+          "url": "https://files.pythonhosted.org/packages/e4/04/d52c7016b04b6c5108f26691f9d33ec82a9b65d041f1a9c771137693d618/protobuf-7.36.2-py3-none-any.whl",
+          "byteLength": 179806,
+          "sha256": "bdb3a345d48db958e6ce1f18e508beb0cc981d64f24088427549c866cd039f1e"
         }
       ]
     }

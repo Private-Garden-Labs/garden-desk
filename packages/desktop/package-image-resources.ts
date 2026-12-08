@@ -1,275 +1,85 @@
-import { createHash } from "node:crypto";
-import {
-  chmod,
-  copyFile,
-  cp,
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { INFERENCE_PROFILE } from "@gardendesk/shared";
-import { signExecutable, windowsSignatureValid } from "./build-signing.js";
+import { spawnSync } from "node:child_process";
+import { statSync } from "node:fs";
+import { copyFile, mkdir, readdir, realpath, rm } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import manifest from "../../assets/inference-runtime.json" with { type: "json" };
+import basalt from "../../assets/windows-basalt-runtime.json" with { type: "json" };
+import { signExecutable } from "./build-signing.js";
+import { hashFile } from "./package-compliance.js";
+import { stageWindowsBasalt } from "./package-windows-basalt.js";
 import { reportDevelopmentResourceStage } from "./src/dev-resource-progress.js";
-import * as model from "./src/package-model-contract.js";
-import type { ResourceHashes } from "./src/resource-hashes.js";
-import { nativeRuntimePackages } from "./src/runtime-package-contract.js";
 
-type HashFile = (path: string) => Promise<string>;
-interface InferenceRuntimeManifest {
-  platforms: Record<
-    string,
-    {
-      dependencies?: Array<{ files: Record<string, string> }>;
-      directories?: Record<string, string>;
-      executable: string;
-      files: Record<string, string>;
-      stagedSha256: string;
-    }
-  >;
-}
-const desktopRoot = fileURLToPath(new URL(".", import.meta.url));
-const repositoryRoot = resolve(desktopRoot, "../..");
-const resourcesRoot = join(desktopRoot, "src-tauri", "resources", "core");
+const repositoryRoot = resolve(import.meta.dirname, "../..");
+export const inferenceRoot = join(repositoryRoot, "packages/eval/.generated/inference");
+export const archiveRoot = join(inferenceRoot, "archives");
 
-const SAFE_PATH_SEGMENT = /^[A-Za-z0-9._-]+$/u;
+const vendor = manifest.platforms["macos-arm64"];
+type RuntimeArchive = Pick<typeof vendor, "archive" | "byteLength" | "sha256" | "url">;
+export const runtimeArchives =
+  process.platform === "win32" ? [basalt.source, ...basalt.archives] : [vendor, ...vendor.wheels];
 
-/** Manifest paths always use forward slashes, on every platform. */
-function isSafeRelativePath(value: string): boolean {
-  const segments = value.split("/");
-  return segments.every(
-    (segment) => segment !== "." && segment !== ".." && SAFE_PATH_SEGMENT.test(segment),
-  );
+export async function archiveMatches(archive: RuntimeArchive, path: string): Promise<boolean> {
+  const file = statSync(path, { throwIfNoEntry: false });
+  return file?.size === archive.byteLength && (await hashFile(path)) === archive.sha256;
 }
 
-export function runtimeResourceNames(
-  manifest: InferenceRuntimeManifest,
-  platform: string,
-): string[] {
-  const runtime = manifest.platforms[platform];
-  if (runtime === undefined) throw new Error("Image inspection runtime platform is missing.");
-  const names = [
-    ...Object.values(runtime.files),
-    ...(runtime.dependencies ?? []).flatMap((dependency) => Object.values(dependency.files)),
-  ];
-  if (
-    new Set(names).size !== names.length ||
-    !names.includes(runtime.executable) ||
-    names.some((name) => name.length === 0 || basename(name) !== name)
-  ) {
-    throw new Error("Image inspection runtime manifest is invalid.");
-  }
-  return names.sort();
-}
-
-export function runtimeResourceDirectories(
-  manifest: InferenceRuntimeManifest,
-  platform: string,
-): string[] {
-  const runtime = manifest.platforms[platform];
-  if (runtime === undefined) throw new Error("Image inspection runtime platform is missing.");
-  const targets = Object.values(runtime.directories ?? {});
-  if (targets.some((target) => !isSafeRelativePath(target))) {
-    throw new Error("Image inspection runtime manifest is invalid.");
-  }
-  return targets.sort();
-}
-
-/** The fork builds these; the vendor dependencies beside them arrive signed. */
-export function forkBuiltResourceNames(
-  manifest: InferenceRuntimeManifest,
-  platform: string,
-): string[] {
-  const runtime = manifest.platforms[platform];
-  if (runtime === undefined) throw new Error("Image inspection runtime platform is missing.");
-  return Object.values(runtime.files).sort();
-}
-
-async function hashTree(
-  sha256: HashFile,
-  root: string,
-  prefix: string,
-): Promise<Record<string, string>> {
-  const hashes: Record<string, string> = {};
-  for (const entry of await readdir(join(root, prefix), { withFileTypes: true })) {
-    const name = `${prefix}/${entry.name}`;
-    if (entry.isDirectory()) {
-      Object.assign(hashes, await hashTree(sha256, root, name));
-      continue;
-    }
-    if (!entry.isFile()) throw new Error("Inference runtime must contain files only.");
-    hashes[name] = await sha256(join(root, name));
-  }
-  return hashes;
-}
-
-async function copyRuntimePackage(
-  source: string,
+async function extract(
+  archive: RuntimeArchive,
   destination: string,
-  names: string[],
-  directories: string[],
+  args: string[],
 ): Promise<void> {
-  await rm(destination, { recursive: true, force: true });
+  const path = join(archiveRoot, archive.archive);
+  if (!(await archiveMatches(archive, path))) {
+    throw new Error(`Invalid or missing ${archive.archive}. Run pnpm inference:fetch.`);
+  }
+  const result = spawnSync("tar", ["-xf", path, "-C", destination, ...args], { encoding: "utf8" });
+  if (result.status !== 0) throw new Error(result.stderr || "inference_archive_extract_failed");
+}
+
+export async function stageRuntime(destination: string): Promise<void> {
+  if (process.platform === "win32") return stageWindowsBasalt(destination, archiveRoot);
   await mkdir(destination, { recursive: true });
-  await Promise.all(names.map((name) => copyFile(join(source, name), join(destination, name))));
-  for (const directory of directories) {
-    await mkdir(dirname(join(destination, directory)), { recursive: true });
-    await cp(join(source, directory), join(destination, directory), {
-      recursive: true,
-      dereference: false,
-    });
+  await extract(vendor, destination, ["--strip-components", "1", "--exclude", "*.exe"]);
+  // Tauri resources must also work in output directories that do not preserve symbolic links.
+  for (const entry of await readdir(destination, { recursive: true, withFileTypes: true })) {
+    if (!entry.isSymbolicLink()) continue;
+    const link = join(entry.parentPath, entry.name);
+    const target = await realpath(link);
+    await rm(link);
+    await copyFile(target, link);
   }
-}
-
-async function hashRuntimePackage(
-  sha256: HashFile,
-  destination: string,
-  directoryRoots: Set<string>,
-  forkBuilt: Set<string>,
-): Promise<Record<string, string>> {
-  const hashes: Record<string, string> = {};
-  for (const entry of await readdir(destination, { withFileTypes: true })) {
-    if (entry.isDirectory() && directoryRoots.has(entry.name)) {
-      Object.assign(hashes, await hashTree(sha256, destination, entry.name));
-      continue;
-    }
-    if (!entry.isFile()) throw new Error("Inference runtime must contain files only.");
-    signRuntimeFile(join(destination, entry.name), forkBuilt.has(entry.name));
-    hashes[entry.name] = await sha256(join(destination, entry.name));
+  const sitePackages = join(destination, "python/lib/python3.13/site-packages");
+  for (const wheel of vendor.wheels) {
+    await extract(wheel, sitePackages, ["--exclude", "*.onnx"]);
   }
-  return hashes;
-}
-
-async function requireFetchedAsset(path: string, fetchCommand: string): Promise<void> {
-  try {
-    await stat(path);
-  } catch {
-    throw new Error(
-      `Missing offline asset: ${path}. Run \`${fetchCommand}\` from the repository root to download it, then start again.`,
-    );
-  }
-}
-
-/** The build signs the staged runtime as it is, so it must match the hash pinned with the archives. */
-export async function stagedRuntimeDigest(sha256: HashFile, root: string): Promise<string> {
-  const hashes = await hashTree(sha256, root, "");
-  const lines = Object.entries(hashes).map(([name, hash]) => `${name}\n${hash}\n`);
-  return createHash("sha256").update(lines.sort().join("")).digest("hex");
-}
-
-async function requireStagedRuntime(
-  sha256: HashFile,
-  source: string,
-  manifest: InferenceRuntimeManifest,
-  platform: string,
-): Promise<void> {
-  await requireFetchedAsset(source, `pnpm inference:fetch --platform ${platform}`);
-  const expected = manifest.platforms[platform]?.stagedSha256;
-  if (expected === undefined) {
-    throw new Error(`Inference runtime hash is missing for ${platform}.`);
-  }
-  const actual = await stagedRuntimeDigest(sha256, source);
-  if (actual !== expected) {
-    throw new Error(
-      `Staged inference runtime for ${platform} does not match its pinned hash. Found ${actual}.`,
-    );
-  }
-}
-
-/** Windows code integrity refuses to load the fork's binaries while they carry no signature. */
-function signRuntimeFile(path: string, forkBuilt: boolean): void {
-  if (process.platform === "darwin" && process.env.APPLE_SIGNING_IDENTITY !== undefined) {
-    signExecutable(path);
-    return;
-  }
-  if (process.platform === "win32" && forkBuilt && !windowsSignatureValid(path)) {
-    signExecutable(path);
-  }
-}
-
-export async function installRuntimeResources(
-  sha256: HashFile,
-  destinationRoot: string,
-): Promise<Pick<ResourceHashes, "inferenceRuntime">> {
-  reportDevelopmentResourceStage("inferenceRuntime");
-  const manifest = JSON.parse(
-    await readFile(join(repositoryRoot, "assets/inference-runtime.json"), "utf8"),
-  ) as InferenceRuntimeManifest;
-  const hashes: Record<string, string> = {};
-  for (const platform of nativeRuntimePackages()) {
-    const source = join(repositoryRoot, "packages/eval/.generated/inference", platform);
-    await requireStagedRuntime(sha256, source, manifest, platform);
-    const destination = join(destinationRoot, platform);
-    const names = runtimeResourceNames(manifest, platform);
-    const directories = runtimeResourceDirectories(manifest, platform);
-    await copyRuntimePackage(source, destination, names, directories);
-    await chmod(
-      join(destination, (manifest.platforms[platform] as { executable: string }).executable),
-      0o755,
-    );
-    const roots = new Set(directories.map((directory) => directory.split("/")[0] as string));
-    for (const [name, hash] of Object.entries(
-      await hashRuntimePackage(
-        sha256,
-        destination,
-        roots,
-        new Set(forkBuiltResourceNames(manifest, platform)),
-      ),
-    )) {
-      hashes[`${platform}/${name}`] = hash;
-    }
-  }
-  await mkdir(join(resourcesRoot, "licenses"), { recursive: true });
-  const licenses = [
-    "llama.cpp-LICENSE.txt",
-    "ternary-bonsai-2.5-LICENSE.txt",
-    "ternary-bonsai-2.5-NOTICE.txt",
-    "qwen3.8-LICENSE.txt",
-    ...(process.platform === "win32" ? ["cuda-EULA.html", "rocm-LICENSE.txt"] : []),
-  ];
-  for (const license of licenses)
+  await copyFile(
+    join(repositoryRoot, "assets/licenses/flatbuffers-LICENSE.txt"),
+    join(destination, "flatbuffers-LICENSE.txt"),
+  );
+  for (const name of ["encoder.py", "splash-server.py"]) {
     await copyFile(
-      join(repositoryRoot, "assets/licenses", license),
-      join(resourcesRoot, "licenses", license),
+      join(repositoryRoot, "packages/workers/src/inference", name),
+      join(destination, name),
     );
-  return { inferenceRuntime: hashes };
+  }
 }
 
-export async function installImageModelResources(
-  sha256: HashFile,
-): Promise<Pick<ResourceHashes, "generationModel" | "projectorModel" | "encoderModel">> {
-  reportDevelopmentResourceStage("model");
-  const root = join(resourcesRoot, "models");
-  await mkdir(root, { recursive: true });
-  const models = await Promise.all(
-    model.packagedModelFiles.map(async (file) => {
-      const source = model.canonicalModelPath(repositoryRoot, file.fileName);
-      await requireFetchedAsset(source, `pnpm model:fetch --id ${file.id} --destination ${source}`);
-      return {
-        modelId: file.id,
-        storeKey: file.fileName,
-        byteLength: (await stat(source)).size,
-        sha256: await sha256(source),
-        runtimeBuild: INFERENCE_PROFILE.runtimeBuild,
-        installedAt: "2026-08-15T00:00:00.000Z",
-      };
-    }),
+export async function installRuntimeResources(destinationRoot: string): Promise<void> {
+  reportDevelopmentResourceStage("inferenceRuntime");
+  const destination = join(
+    destinationRoot,
+    process.platform === "win32" ? "windows-basalt-x64" : "macos-arm64",
   );
-  const [generation, projector, encoder] = models;
-  if (generation === undefined || projector === undefined || encoder === undefined) {
-    throw new Error("Image model resource list is incomplete.");
+  await stageRuntime(destination);
+  if (process.env.APPLE_SIGNING_IDENTITY !== undefined) {
+    for (const name of await readdir(destination, { recursive: true })) {
+      if (
+        name.endsWith(".so") ||
+        name.endsWith(".dylib") ||
+        ["engine/splash", "python/bin/python3", "python/bin/python3.13"].includes(name)
+      ) {
+        signExecutable(join(destination, name));
+      }
+    }
   }
-  await writeFile(
-    join(root, "installed-models.json"),
-    `${JSON.stringify({ schemaVersion: 1, models })}\n`,
-  );
-  return {
-    generationModel: generation.sha256,
-    projectorModel: projector.sha256,
-    encoderModel: encoder.sha256,
-  };
 }

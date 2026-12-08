@@ -12,6 +12,7 @@ import type {
   LawAct,
   LawCitations,
   LawJurisdictionSummary,
+  ModelPlacement,
   ModelRuntimeStatus,
   SessionDraft,
   SessionPage,
@@ -71,6 +72,8 @@ export interface DesktopApi {
   getSecureWorkspaceStatus(): Promise<SecureWorkspaceStatus>;
   configureSecureWorkspace(): Promise<SecureWorkspaceSetupResult>;
   getModelStatus(): Promise<ModelRuntimeStatus>;
+  setModelPlacement(key: keyof ModelPlacement, enabled: boolean): Promise<ModelRuntimeStatus>;
+  restartModel(): Promise<ModelRuntimeStatus>;
   unloadModel(): Promise<boolean>;
   chooseFolder(): Promise<FolderSummary | undefined>;
   classifyDroppedPaths(paths: string[]): Promise<DroppedPaths>;

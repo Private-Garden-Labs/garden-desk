@@ -72,7 +72,6 @@ function artifactInvalidationSession(frame: ReturnType<typeof artifactInvalidati
     transport,
     store,
     temporaryRoot: "/tmp/unused-artifact-invalidation-test",
-    lifecyclePlatform: "macos",
   });
 }
 
@@ -103,7 +102,6 @@ function pathOnlySession(bytes: Buffer | undefined) {
       transport,
       store,
       temporaryRoot: "/tmp/unused-path-only-test",
-      lifecyclePlatform: "macos",
     }),
   };
 }
@@ -153,7 +151,6 @@ function failedWorkspaceSession(
     } as unknown as AgentHelperTransport,
     store,
     temporaryRoot: "/tmp/unused-failed-workspace-test",
-    lifecyclePlatform: "macos",
   });
 }
 

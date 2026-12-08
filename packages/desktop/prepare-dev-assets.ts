@@ -5,10 +5,6 @@ import { existsSync } from "node:fs";
 // biome-ignore lint/style/noRestrictedImports: Development setup reads the pinned asset manifests.
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { hashFile } from "./package-compliance.js";
-import { stagedRuntimeDigest } from "./package-image-resources.js";
-import { canonicalModelPath, packagedModelFiles } from "./src/package-model-contract.js";
-import { nativeRuntimePackages } from "./src/runtime-package-contract.js";
 
 const repositoryRoot = resolve(import.meta.dirname, "../..");
 
@@ -19,34 +15,10 @@ function run(script: string, args: string[]): void {
     {
       cwd: repositoryRoot,
       stdio: "inherit",
-      windowsHide: true,
     },
   );
   if (result.error !== undefined) throw result.error;
   if (result.status !== 0) throw new Error(`Asset preparation failed: ${script}`);
-}
-
-function prepareModels(): void {
-  for (const model of packagedModelFiles) {
-    const destination = canonicalModelPath(repositoryRoot, model.fileName);
-    if (existsSync(destination)) continue;
-    console.log(`[Garden Desk setup] Downloading ${model.id}.`);
-    run("packages/eval/src/gates/fetch-model.ts", ["--id", model.id, "--destination", destination]);
-  }
-}
-
-async function prepareRuntimes(): Promise<void> {
-  const manifest = JSON.parse(
-    await readFile(join(repositoryRoot, "assets/inference-runtime.json"), "utf8"),
-  ) as { platforms: Record<string, { stagedSha256: string }> };
-  for (const platform of nativeRuntimePackages()) {
-    const directory = join(repositoryRoot, "packages/eval/.generated/inference", platform);
-    const expected = manifest.platforms[platform]?.stagedSha256;
-    if (existsSync(directory) && (await stagedRuntimeDigest(hashFile, directory)) === expected)
-      continue;
-    console.log(`[Garden Desk setup] Downloading the ${platform} runtime.`);
-    run("packages/eval/src/gates/fetch-inference-runtime.ts", ["--platform", platform]);
-  }
 }
 
 async function prepareGuestImage(): Promise<void> {
@@ -67,6 +39,5 @@ async function prepareGuestImage(): Promise<void> {
   run("packages/workers/images/build.ts", ["--agent", "--arch", architecture]);
 }
 
-await prepareRuntimes();
-prepareModels();
+run("packages/desktop/fetch-inference-runtime.ts", []);
 await prepareGuestImage();

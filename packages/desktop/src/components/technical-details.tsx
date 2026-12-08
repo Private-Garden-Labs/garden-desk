@@ -14,6 +14,7 @@ import type { AgentStep } from "../steps.js";
 import { DebugSnapshotControls } from "./debug-snapshot-controls.js";
 import { DrawerResizeHandle, useDrawerResize } from "./drawer-resize.js";
 import { Icon } from "./icons.js";
+import { ModelPlacementControls } from "./model-placement-controls.js";
 import { StepList } from "./step-list.js";
 import { selectAdjacentTab } from "./tab-keyboard.js";
 import { sessionTitle } from "./technical-details-title.js";
@@ -46,6 +47,7 @@ interface TechnicalDetailsProps {
   executions: AgentExecutionSnapshot[];
   folderId: string | null | undefined;
   model: ModelRuntimeStatus;
+  setModel(model: ModelRuntimeStatus): void;
   open: boolean;
   sessionId: string | undefined;
   timeline: TimelineItem[];
@@ -67,6 +69,7 @@ function Overview({
   executions,
   folderId,
   model,
+  setModel,
   nativeActionMessage,
   sessionId,
   setError,
@@ -105,6 +108,7 @@ function Overview({
           promptLocations={promptLocations}
           sessionId={sessionId}
         />
+        <ModelPlacementControls api={api} model={model} setModel={setModel} setError={setError} />
         <p className="technical-limits">{t("technical.skillsNote")}</p>
         <details>
           <summary>{t("technical.showTools")}</summary>

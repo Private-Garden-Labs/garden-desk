@@ -1,0 +1,153 @@
+{
+  "repository": "https://github.com/jesdga95/basalt",
+  "revision": "640211b1c008d2a745a0ba62aba7d2d900fcd646",
+  "source": {
+    "archive": "basalt-640211b1c008d2a745a0ba62aba7d2d900fcd646.tar.gz",
+    "url": "https://codeload.github.com/jesdga95/basalt/tar.gz/640211b1c008d2a745a0ba62aba7d2d900fcd646",
+    "byteLength": 8010458,
+    "sha256": "6695993ef6bead285b20c3c5acd6a5f3a7dfaa189fac7036ad62006f4110e2f6"
+  },
+  "binaries": {
+    "basalt.exe": "c312c8b500a0f798e5689f95896bfe33694cbef58516325cd43985c63e3e5ee5",
+    "cublas64_13.dll": "6abcf26071ff69bb01346613f05abac085778efb8a7a9f91e23da478e3938562",
+    "cudart64_13.dll": "769440f43991b2af0fbc7ee69d77f6f6d60f7468f585ae7cf1fb86451a51fcb1",
+    "cublasLt64_13.dll": "fdcaca4277a72f87607f9804bf845ea8bb77785c97abb74179bdab058028c046"
+  },
+  "archives": [
+    {
+      "package": "CPython",
+      "version": "3.12.16",
+      "archive": "cpython-3.12.16+20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16%2B20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "byteLength": 22379892,
+      "sha256": "952f83b16f7e8023bac5e1c48dba9e4c1b9a14d63341eb5433c05869093acb97",
+      "license": "PSF-2.0"
+    },
+    {
+      "package": "numpy",
+      "version": "2.5.3",
+      "archive": "numpy-2.5.3-cp312-cp312-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/3c/a1/accf6d4f0c80c5d9ba9735d6b1550e444180599f34dec69ca01360f717ad/numpy-2.5.3-cp312-cp312-win_amd64.whl",
+      "byteLength": 12567828,
+      "sha256": "0a59a421a32580a009e8a1751345bf829631b990dc1794b80514ab722b435def",
+      "license": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+    },
+    {
+      "package": "Jinja2",
+      "version": "3.1.6",
+      "archive": "jinja2-3.1.6-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl",
+      "byteLength": 134899,
+      "sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+      "license": "NOASSERTION"
+    },
+    {
+      "package": "MarkupSafe",
+      "version": "3.0.3",
+      "archive": "markupsafe-3.0.3-cp312-cp312-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/aa/5b/bec5aa9bbbb2c946ca2733ef9c4ca91c91b6a24580193e891b5f7dbe8e1e/markupsafe-3.0.3-cp312-cp312-win_amd64.whl",
+      "byteLength": 15105,
+      "sha256": "26a5784ded40c9e318cfc2bdb30fe164bdb8665ded9cd64d500a34fb42067b1c",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "package": "regex",
+      "version": "2026.9.10",
+      "archive": "regex-2026.9.10-cp312-cp312-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/ad/d4/4dcd0a05d3e97ca829165df1c39717f899d1d484dac8a6032439f2cb8d6d/regex-2026.9.10-cp312-cp312-win_amd64.whl",
+      "byteLength": 277933,
+      "sha256": "4db7d00c4afbfbb55b8e17b1e371da11418ea9389b030acec63c1fa4c7ad4b86",
+      "license": "Apache-2.0 AND CNRI-Python"
+    },
+    {
+      "package": "PyYAML",
+      "version": "6.0.3",
+      "archive": "pyyaml-6.0.3-cp312-cp312-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/86/bf/899e81e4cce32febab4fb42bb97dcdf66bc135272882d1987881a4b519e9/pyyaml-6.0.3-cp312-cp312-win_amd64.whl",
+      "byteLength": 154003,
+      "sha256": "5fcd34e47f6e0b794d17de1b4ff496c00986e1c83f7ab2fb8fcfe9616ff7477b",
+      "license": "NOASSERTION"
+    },
+    {
+      "package": "tqdm",
+      "version": "4.70.1",
+      "archive": "tqdm-4.70.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/a7/03/921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e/tqdm-4.70.1-py3-none-any.whl",
+      "byteLength": 80199,
+      "sha256": "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73",
+      "license": "NOASSERTION"
+    },
+    {
+      "package": "pillow",
+      "version": "12.3.0",
+      "archive": "pillow-12.3.0-cp312-cp312-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/45/89/da2f7971a317f83d807fdd4065c0af40208e59e692cc43d315a71a0e96d1/pillow-12.3.0-cp312-cp312-win_amd64.whl",
+      "byteLength": 7227137,
+      "sha256": "a2b55dd6b2a4c4b7d87ffa56bdb33fdc5fdb9a462173861a7bc097f17d91cb09",
+      "license": "MIT-CMU"
+    },
+    {
+      "package": "pypdf",
+      "version": "7.0.1",
+      "archive": "pypdf-7.0.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/d5/a9/ae11deef21eaac5113f8c3848da1c42423b7abeca0abc349bfec7abf4c4e/pypdf-7.0.1-py3-none-any.whl",
+      "byteLength": 416136,
+      "sha256": "6131b764b046282357037309e7ef2a1b7679d4a5c53eed3db2bfbf7c673ddc2b",
+      "license": "BSD-3-Clause"
+    },
+    {
+      "package": "psutil",
+      "version": "7.2.2",
+      "archive": "psutil-7.2.2-cp37-abi3-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/b4/90/e2159492b5426be0c1fef7acba807a03511f97c5f86b3caeda6ad92351a7/psutil-7.2.2-cp37-abi3-win_amd64.whl",
+      "byteLength": 137737,
+      "sha256": "eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988",
+      "license": "NOASSERTION"
+    },
+    {
+      "package": "onnxruntime",
+      "version": "1.32.0",
+      "archive": "onnxruntime-1.32.0-cp312-cp312-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/a9/3e/27039badc39a1b01628b6b40b1ff1bf4a886e6dfb2f311c483606b7c86f7/onnxruntime-1.32.0-cp312-cp312-win_amd64.whl",
+      "byteLength": 16698767,
+      "sha256": "efe7456952c243a05a53d5b8732953625144642c2f3989094277f6217f0c0c40",
+      "license": "NOASSERTION"
+    },
+    {
+      "package": "tokenizers",
+      "version": "0.22.2",
+      "archive": "tokenizers-0.22.2-cp39-abi3-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/65/71/0670843133a43d43070abeb1949abfdef12a86d490bea9cd9e18e37c5ff7/tokenizers-0.22.2-cp39-abi3-win_amd64.whl",
+      "byteLength": 2747786,
+      "sha256": "c9ea31edff2968b44a88f97d784c2f16dc0729b8b143ed004699ebca91f05c48",
+      "license": "NOASSERTION"
+    },
+    {
+      "package": "flatbuffers",
+      "version": "25.12.19",
+      "archive": "flatbuffers-25.12.19-py2.py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl",
+      "byteLength": 26661,
+      "sha256": "7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4",
+      "license": "NOASSERTION"
+    },
+    {
+      "package": "protobuf",
+      "version": "7.36.2",
+      "archive": "protobuf-7.36.2-cp310-abi3-win_amd64.whl",
+      "url": "https://files.pythonhosted.org/packages/8a/55/b77bda4e5e5f5971fb51b07663694690e9afdb9402136c16a522bd621cad/protobuf-7.36.2-cp310-abi3-win_amd64.whl",
+      "byteLength": 456514,
+      "sha256": "a300819d441e078a5608c0d3c709796bb548136058fda017ae51d425b44fd353",
+      "license": "NOASSERTION"
+    },
+    {
+      "package": "packaging",
+      "version": "26.0",
+      "archive": "packaging-26.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/b7/b9/c538f279a4e237a006a2c98387d081e9eb060d203d8ed34467cc0f0b9b53/packaging-26.0-py3-none-any.whl",
+      "byteLength": 74366,
+      "sha256": "b36f1fef9334a5588b4166f8bcd26a14e521f2b55e6b9de3aaa80d3ff7a37529",
+      "license": "Apache-2.0 OR BSD-2-Clause"
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import type {
   CodeAgentLauncher,
   CodeAgentSession,
 } from "@gardendesk/workers";
+import { SlotLimiter } from "../runtime/slot-limiter.js";
 import { agentScriptPreparationFailure } from "./agent-executor.js";
 import type { AgentInputResolver, ResolvedAgentInputs } from "./inputs.js";
 
@@ -43,6 +44,7 @@ interface WarmSession {
 }
 
 export class AgentSessionManager {
+  private readonly executionSlots: SlotLimiter;
   private readonly warm = new Map<string, WarmSession>();
   private readonly guestStarts = new Map<string, AgentGuestStart[]>();
   // FIFO chain per session id. Parallel sub-agents share their parent's session guest, which can
@@ -59,6 +61,7 @@ export class AgentSessionManager {
     private readonly capacity = 1,
   ) {
     if (!Number.isSafeInteger(capacity) || capacity < 1) throw new Error("invalid_agent_capacity");
+    this.executionSlots = new SlotLimiter(capacity);
   }
 
   private async exclusive<T>(operation: () => Promise<T>): Promise<T> {
@@ -168,10 +171,12 @@ export class AgentSessionManager {
     const previous = this.executionQueues.get(sessionId) ?? Promise.resolve();
     const tail = previous
       .catch(() => undefined)
-      .then(() => {
-        signal?.throwIfAborted();
-        return this.executeOnce(sessionId, request, signal, observer);
-      });
+      .then(() =>
+        this.executionSlots.run(
+          () => this.executeOnce(sessionId, request, signal, observer),
+          signal ? { signal } : {},
+        ),
+      );
     const settled = tail.catch(() => undefined);
     this.executionQueues.set(sessionId, settled);
     void settled.then(() => {

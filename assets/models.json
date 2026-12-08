@@ -3,57 +3,159 @@
   "reviewOwner": "repository_owner",
   "models": [
     {
-      "family": "ternary-bonsai-2.5",
-      "license": "Apache-2.0",
-      "redistribution": {
-        "status": "candidate_to_ship",
-        "reviewOwner": "repository_owner"
-      },
-      "id": "ternary-bonsai-2.5-27b-pq2_0",
+      "id": "qwen4-35b-a3b-ud-q4_k_m",
+      "family": "qwen4-35b-a3b",
       "role": "generation",
+      "bundlePath": "target/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
       "source": {
         "host": "huggingface.co",
-        "repository": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
-        "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
-        "file": "Ternary-Bonsai-2.5-27B-PQ2_0.gguf"
+        "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+        "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+        "file": "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf"
       },
-      "byteLength": 7253354848,
-      "sha256": "103a11c94324029d8bae3f8152f30bba414730064cfb77438f8589db72e1aa85"
-    },
-    {
-      "family": "ternary-bonsai-2.5",
+      "byteLength": 23664328800,
+      "sha256": "e726deb276e49404c7f4c9f9b095755f658504fc7a2debd81c23f50be45f7d76",
       "license": "Apache-2.0",
       "redistribution": {
-        "status": "candidate_to_ship",
+        "status": "development",
         "reviewOwner": "repository_owner"
-      },
-      "id": "ternary-bonsai-2.5-27b-mmproj-q8_0",
-      "role": "multimodal_projector",
-      "companionFor": "ternary-bonsai-2.5-27b-pq2_0",
-      "source": {
-        "host": "huggingface.co",
-        "repository": "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
-        "revision": "28a7093cc25bc151cc2b284c5570f12ce343fdcf",
-        "file": "Ternary-Bonsai-2.5-27B-mmproj-Q8_0.gguf"
-      },
-      "byteLength": 629246976,
-      "sha256": "6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903"
+      }
     },
     {
-      "id": "qwen3-embedding-0.6b-q8_0",
+      "id": "qwen4-35b-a3b-ud-q4_k_m-part-2",
+      "family": "qwen4-35b-a3b",
+      "role": "generation_shard",
+      "companionFor": "qwen4-35b-a3b-ud-q4_k_m",
+      "bundlePath": "target/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
+      "source": {
+        "host": "huggingface.co",
+        "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+        "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+        "file": "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"
+      },
+      "byteLength": 11520258240,
+      "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+      "license": "Apache-2.0",
+      "redistribution": {
+        "status": "development",
+        "reviewOwner": "repository_owner"
+      }
+    },
+    {
+      "id": "qwen4-35b-a3b-dflash2-config",
+      "family": "qwen4-35b-a3b",
+      "role": "draft",
+      "companionFor": "qwen4-35b-a3b-ud-q4_k_m",
+      "bundlePath": "draft/config.json",
+      "source": {
+        "host": "huggingface.co",
+        "repository": "RadixArk/Qwen4-35B-A3B-Dflash2",
+        "revision": "cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7",
+        "file": "config.json"
+      },
+      "byteLength": 2072,
+      "sha256": "62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f",
+      "license": "NOASSERTION",
+      "redistribution": {
+        "status": "development",
+        "reviewOwner": "repository_owner"
+      }
+    },
+    {
+      "id": "qwen4-35b-a3b-dflash2",
+      "family": "qwen4-35b-a3b",
+      "role": "draft",
+      "companionFor": "qwen4-35b-a3b-ud-q4_k_m",
+      "bundlePath": "draft/model.safetensors",
+      "source": {
+        "host": "huggingface.co",
+        "repository": "RadixArk/Qwen4-35B-A3B-Dflash2",
+        "revision": "cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7",
+        "file": "model.safetensors"
+      },
+      "byteLength": 790326352,
+      "sha256": "50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d",
+      "license": "NOASSERTION",
+      "redistribution": {
+        "status": "development",
+        "reviewOwner": "repository_owner"
+      }
+    },
+    {
+      "id": "qwen4-35b-a3b-mmproj-bf16",
+      "family": "qwen4-35b-a3b",
+      "role": "multimodal_projector",
+      "companionFor": "qwen4-35b-a3b-ud-q4_k_m",
+      "bundlePath": "vision/mmproj.gguf",
+      "source": {
+        "host": "huggingface.co",
+        "repository": "unsloth/Qwen4-35B-A3B-GGUF",
+        "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+        "file": "mmproj-BF16.gguf"
+      },
+      "byteLength": 902822144,
+      "sha256": "db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e",
+      "license": "Apache-2.0",
+      "redistribution": {
+        "status": "development",
+        "reviewOwner": "repository_owner"
+      }
+    },
+    {
+      "id": "qwen3-embedding-0.6b-int8",
       "family": "qwen3-embedding",
       "role": "embedding",
+      "bundlePath": "model_int8.onnx",
       "source": {
         "host": "huggingface.co",
-        "repository": "Qwen/Qwen3-Embedding-0.6B-GGUF",
-        "revision": "d20cf9c16f82914a21dbd9c645f56895fb1d7750",
-        "file": "Qwen3-Embedding-0.6B-Q8_0.gguf"
+        "repository": "onnx-community/Qwen3-Embedding-0.6B-ONNX",
+        "revision": "c25a394dd583836952667c12f008335071b3f43d",
+        "file": "onnx/model_int8.onnx"
       },
-      "byteLength": 639150592,
-      "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+      "byteLength": 613527539,
+      "sha256": "6d0ea863f78b4a84afa3c7fcba1ec341572b5e28121aef77b7092b1dfdf679c7",
       "license": "Apache-2.0",
       "redistribution": {
-        "status": "candidate_to_ship",
+        "status": "development",
+        "reviewOwner": "repository_owner"
+      }
+    },
+    {
+      "id": "qwen3-embedding-0.6b-tokenizer",
+      "family": "qwen3-embedding",
+      "role": "tokenizer",
+      "companionFor": "qwen3-embedding-0.6b-int8",
+      "bundlePath": "tokenizer.json",
+      "source": {
+        "host": "huggingface.co",
+        "repository": "onnx-community/Qwen3-Embedding-0.6B-ONNX",
+        "revision": "c25a394dd583836952667c12f008335071b3f43d",
+        "file": "tokenizer.json"
+      },
+      "byteLength": 11423705,
+      "sha256": "def76fb086971c7867b829c23a26261e38d9d74e02139253b38aeb9df8b4b50a",
+      "license": "Apache-2.0",
+      "redistribution": {
+        "status": "development",
+        "reviewOwner": "repository_owner"
+      }
+    },
+    {
+      "id": "qwen4-35b-a3b-nvfp4",
+      "family": "qwen4-35b-a3b",
+      "role": "generation",
+      "bundlePath": "Qwen4-35B-A3B-NVFP4.basalt",
+      "source": {
+        "host": "huggingface.co",
+        "repository": "jesdga/Qwen4-35B-A3B-Basalt",
+        "revision": "c0bba5d212393b2c801eef30259b7ac253140fb2",
+        "file": "Qwen4-35B-A3B-NVFP4.basalt"
+      },
+      "byteLength": 45373376162,
+      "sha256": "964a0e439bc8d5aaa9b3bc027bf316362763406bffa3f9b1fed5d4bf4a23e3f4",
+      "license": "Apache-2.0",
+      "redistribution": {
+        "status": "development",
         "reviewOwner": "repository_owner"
       }
     }

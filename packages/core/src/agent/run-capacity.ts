@@ -10,16 +10,15 @@ export class AgentRunCapacity {
   private inUse = 0;
   private readonly waiters: Waiter[] = [];
 
-  constructor(private readonly maximum: number) {
+  constructor(
+    private readonly maximum: number,
+    private readonly memoryIsLow = () => false,
+  ) {
     if (!Number.isSafeInteger(maximum) || maximum < 1) throw new Error("invalid_agent_capacity");
   }
 
   acquire(signal: AbortSignal): Promise<() => void> {
     signal.throwIfAborted();
-    if (this.inUse < this.maximum) {
-      this.inUse += 1;
-      return Promise.resolve(this.releaseLease());
-    }
     return new Promise((accept, reject) => {
       const waiter: Waiter = {
         active: true,
@@ -35,7 +34,28 @@ export class AgentRunCapacity {
       };
       this.waiters.push(waiter);
       signal.addEventListener("abort", waiter.cancelled, { once: true });
+      this.admitWaiters();
     });
+  }
+
+  private get limit(): number {
+    return this.memoryIsLow() ? 1 : this.maximum;
+  }
+
+  get overLimit(): boolean {
+    return this.inUse > this.limit;
+  }
+
+  private admitWaiters(): void {
+    const limit = this.limit;
+    while (this.inUse < limit && this.waiters.length > 0) {
+      const waiter = this.waiters.shift();
+      if (waiter === undefined || !waiter.active) continue;
+      waiter.active = false;
+      waiter.signal.removeEventListener("abort", waiter.cancelled);
+      this.inUse += 1;
+      waiter.accept(this.releaseLease());
+    }
   }
 
   private releaseLease(): () => void {
@@ -43,15 +63,8 @@ export class AgentRunCapacity {
     return () => {
       if (released) return;
       released = true;
-      while (this.waiters.length > 0) {
-        const waiter = this.waiters.shift();
-        if (waiter === undefined || !waiter.active) continue;
-        waiter.active = false;
-        waiter.signal.removeEventListener("abort", waiter.cancelled);
-        waiter.accept(this.releaseLease());
-        return;
-      }
       this.inUse -= 1;
+      this.admitWaiters();
     };
   }
 }

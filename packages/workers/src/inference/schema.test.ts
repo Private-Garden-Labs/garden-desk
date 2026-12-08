@@ -1,13 +1,11 @@
 import {
   type ChatGenerationRequest,
   ChatGenerationRequestSchema,
-  fittedContextTokens,
-  INFERENCE_PROFILE,
   StructuredGenerationRequestSchema,
 } from "@gardendesk/shared";
 import { describe, expect, it } from "vitest";
+import { runtimeAdapters, serverArguments } from "./runtime-adapter.js";
 import { chatBody } from "./server-chat.js";
-import { serverArguments } from "./server-runtime.js";
 
 const request = {
   protocolVersion: 2,
@@ -50,18 +48,15 @@ it("sends the selected thinking level as the reasoning effort without a thinking
       temperature: 0,
       thinking,
     });
-  expect(chatBody(chat("medium"), {})).toMatchObject({
-    chat_template_kwargs: { preserve_thinking: false, reasoning_effort: "medium" },
-  });
-  for (const thinking of ["medium", "xhigh", "none"] as const)
-    expect(Object.keys(chatBody(chat(thinking), {}))).not.toContain("thinking_budget_tokens");
-  expect(chatBody(chat("none"), {}).chat_template_kwargs).toEqual({
-    preserve_thinking: false,
-    enable_thinking: false,
-  });
+  expect(chatBody(chat("auto"), {})).not.toHaveProperty("reasoning_effort");
+  for (const thinking of ["none", "low", "medium", "high", "xhigh"] as const) {
+    const body = chatBody(chat(thinking), {});
+    expect(body).toMatchObject({ preserve_thinking: false, reasoning_effort: thinking });
+    expect(body).not.toHaveProperty("thinking_budget_tokens");
+  }
 });
 
-it("uses the model card sampling values and the reasoning guardrail", () => {
+it("uses the model card sampling values", () => {
   const chat = (thinking: ChatGenerationRequest["thinking"]) =>
     ChatGenerationRequestSchema.parse({
       ...request,
@@ -74,64 +69,65 @@ it("uses the model card sampling values and the reasoning guardrail", () => {
       temperature: 1,
       thinking,
     });
-  expect(chatBody(chat("medium"), {})).toMatchObject({
-    temperature: 1,
-    top_p: 0.95,
-    top_k: 20,
-    min_p: 0,
-    presence_penalty: 0,
-    repeat_penalty: 1,
-  });
-  expect(chatBody(chat("none"), {})).toMatchObject({
+  const common = { top_k: 20, min_p: 0, repetition_penalty: 1 };
+  for (const effort of ["auto", "low", "medium", "high", "xhigh"] as const) {
+    expect(chatBody(chat(effort), {})).toMatchObject({
+      ...common,
+      temperature: 1,
+      top_p: 0.95,
+      presence_penalty: 0,
+    });
+  }
+  const off = {
+    ...common,
     temperature: 0.7,
     top_p: 0.8,
     presence_penalty: 1.5,
-  });
+    reasoning_effort: "none",
+  };
+  expect(chatBody(chat("none"), {})).toMatchObject(off);
   const structured = StructuredGenerationRequestSchema.parse({ ...request, contextSize: "auto" });
-  expect(chatBody(structured, {}).temperature).toBe(0);
-  const args = serverArguments({
-    backend: "metal",
-    modelPath: "model.gguf",
-    contextTokens: 32768,
-    speculation: "none",
-  });
-  expect(args[args.indexOf("--reasoning-budget") + 1]).toBe("32768");
+  expect(chatBody(structured, {})).toMatchObject(off);
 });
 
-it("uses the Metal buffer name accepted by the pinned server", () => {
-  const args = serverArguments({
-    backend: "metal",
-    modelPath: "model.gguf",
-    contextTokens: 32768,
-    speculation: "none",
-  });
-  expect(args[args.indexOf("--override-tensor") + 1]).toBe(".*=MTL0");
-});
-
-it("uses the FP16 context cache on every backend", () => {
-  const args = serverArguments({
-    backend: "metal",
-    modelPath: "model.gguf",
-    contextTokens: 32768,
-    speculation: "none",
-  });
-  expect(args[args.indexOf("--cache-type-k") + 1]).toBe("f16");
-  expect(args[args.indexOf("--cache-type-v") + 1]).toBe("f16");
-});
-
-it("fits the context to the memory budget between the minimum and the product maximum", () => {
-  const fit = {
-    backend: "cuda",
-    memoryBudgetBytes: 16 * 1024 ** 3,
-    modelByteLength: 7_253_354_848,
-  } as const;
-  const floor = INFERENCE_PROFILE.minimumGpuMemoryBytes;
-  expect(fittedContextTokens(fit)).toBe(131_072);
-  expect(fittedContextTokens({ ...fit, memoryBudgetBytes: 10 * 1024 ** 3 })).toBe(32_768);
-  expect(fittedContextTokens({ ...fit, memoryBudgetBytes: floor })).toBe(32_768);
-  expect(fittedContextTokens({ ...fit, memoryBudgetBytes: floor - 1 })).toBeUndefined();
-  expect(fittedContextTokens({ ...fit, backend: "metal" })).toBe(122_880);
-  expect(fittedContextTokens({ ...fit, backend: "metal", memoryBudgetBytes: 10 * 1024 ** 3 })).toBe(
-    32_768,
+it("lets Splash size the expert cache within a 24 GiB Mac's 18 GiB inference budget", () => {
+  const args = serverArguments(
+    { modelPath: "model.gguf", contextTokens: "auto", memoryBudgetBytes: 18 * 1024 ** 3 },
+    runtimeAdapters.splash,
   );
+  expect(args[args.indexOf("--expert-memory") + 1]).toBe("auto");
+  expect(args[args.indexOf("--ple-memory") + 1]).toBe("256M");
+});
+
+it("backs the advertised Basalt context before sizing the expert cache", () => {
+  const args = serverArguments(
+    { modelPath: "model.basalt", contextTokens: "auto", memoryBudgetBytes: 24 * 1024 ** 3 },
+    runtimeAdapters.basalt,
+  );
+  expect(args[args.indexOf("--kv-resident") + 1]).toBe(args[args.indexOf("--max-context") + 1]);
+});
+
+it("applies the two saved memory settings independently", () => {
+  const input = {
+    modelPath: "model.gguf",
+    contextTokens: 32768,
+    memoryBudgetBytes: 36 * 1024 ** 3,
+  };
+  for (const [placement, experts, table] of [
+    [undefined, "off", "256M"],
+    [{ expertsInRam: false, ngramOnSsd: true }, "auto", "256M"],
+    [{ expertsInRam: true, ngramOnSsd: false }, "off", "off"],
+    [{ expertsInRam: false, ngramOnSsd: false }, "auto", "off"],
+  ] as const) {
+    const launch = placement ? { ...input, placement } : input;
+    const args = serverArguments(launch, runtimeAdapters.splash);
+    expect(args[args.indexOf("--expert-memory") + 1]).toBe(experts);
+    expect(args[args.indexOf("--ple-memory") + 1]).toBe(table);
+    const basalt = serverArguments(launch, runtimeAdapters.basalt);
+    expect(basalt.includes("--resident-cpu-experts")).toBe(placement?.expertsInRam ?? true);
+    expect(basalt[basalt.indexOf("--expert-cache") + 1]).toBe("auto");
+    expect(basalt[basalt.indexOf("--ple-io") + 1]).toBe(
+      (placement?.ngramOnSsd ?? true) ? "direct" : "ram",
+    );
+  }
 });

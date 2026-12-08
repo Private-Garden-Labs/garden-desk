@@ -13,16 +13,12 @@
     "desktopRustResolution": "packages/desktop/src-tauri/Cargo.lock",
     "windowsPipeGuardRustResolution": "packages/core/native/windows-pipe-guard/Cargo.lock",
     "windowsHelperRustResolution": "packages/workers/native/windows-hcs-helper/Cargo.lock",
-    "windowsAppContainerRustResolution": "packages/workers/native/windows-appcontainer-launcher/Cargo.lock",
     "swiftResolution": "packages/workers/native/macos-vz-helper/Package.resolved",
     "models": "assets/models.json",
     "guestImage": "packages/workers/images/manifest.json",
     "agentGuestImage": "packages/workers/images/agent/manifest.json",
     "agentGuestCapabilities": "packages/workers/images/agent/capabilities.json",
     "agentGuestReview": "docs/research/m3-agent-guest-dependency-review.md",
-    "windowsRuntimeReview": "docs/research/m3-windows-runtime-dependency-review.md",
-    "windowsPackageIntegrityReview": "docs/research/m3-package-integrity-dependency-review.md",
-    "visionRuntimeReview": "docs/research/m3-image-runtime-dependency-review.md",
     "inferenceRuntimeAssets": "assets/inference-runtime.json",
     "inferenceRuntimeDecision": "docs/ARCHITECTURE.md"
   },
@@ -106,22 +102,10 @@
       "use": "sidecar_bundle_build"
     },
     {
-      "name": "NVIDIA CUDA Runtime",
-      "version": "13.3",
-      "license": "NVIDIA CUDA Toolkit EULA",
-      "use": "packaged_windows_cuda_runtime"
-    },
-    {
-      "name": "llama.cpp (PrismML fork)",
-      "version": "prism-b12232-f702476",
-      "license": "MIT",
+      "name": "Splash",
+      "version": "1.7.8",
+      "license": "Apache-2.0",
       "use": "packaged_private_inference_runtime"
-    },
-    {
-      "name": "Microsoft Visual C++ Desktop Runtime",
-      "version": "14.0.33321.0",
-      "license": "Microsoft Software License Terms",
-      "use": "packaged_windows_inference_runtime"
     },
     {
       "name": "postject",
@@ -200,6 +184,24 @@
       "version": "4.6.7",
       "license": "MIT",
       "use": "runtime_schema"
+    },
+    {
+      "name": "onnxruntime",
+      "version": "1.32.0",
+      "license": "MIT",
+      "use": "packaged_cpu_encoder"
+    },
+    {
+      "name": "flatbuffers",
+      "version": "25.12.19",
+      "license": "Apache-2.0",
+      "use": "packaged_cpu_encoder"
+    },
+    {
+      "name": "protobuf",
+      "version": "7.36.2",
+      "license": "BSD-3-Clause",
+      "use": "packaged_cpu_encoder"
     }
   ],
   "nativeDependencies": [
@@ -208,12 +210,6 @@
       "version": "1.0.149",
       "license": "MIT OR Apache-2.0",
       "use": "desktop_core_rpc_envelopes"
-    },
-    {
-      "name": "sha2",
-      "version": "0.10.9",
-      "license": "MIT OR Apache-2.0",
-      "use": "signed_windows_package_integrity_anchor"
     },
     {
       "name": "tauri",
@@ -263,7 +259,7 @@
       "name": "Rust",
       "version": "1.98.0",
       "license": "Apache-2.0 OR MIT",
-      "use": "test_shell_and_windows_native_helper_toolchain"
+      "use": "desktop_host_and_native_helper_toolchain"
     },
     {
       "name": "Buildroot",

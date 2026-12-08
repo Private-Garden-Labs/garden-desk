@@ -23,11 +23,7 @@ describe("sampleFolderFileNames", () => {
     writeFileSync(join(outside, "secret.pdf"), "x");
     writeFileSync(join(selected, ".env"), "x");
     writeFileSync(join(selected, "a.pdf"), "x");
-    symlinkSync(
-      outside,
-      join(selected, "linked"),
-      process.platform === "win32" ? "junction" : "dir",
-    );
+    symlinkSync(outside, join(selected, "linked"), "dir");
     mkdirSync(join(selected, "sub"));
     for (let index = 0; index < 12; index++) {
       writeFileSync(join(selected, "sub", `f${String(index).padStart(2, "0")}.txt`), "x");

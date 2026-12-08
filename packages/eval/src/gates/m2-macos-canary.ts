@@ -1,38 +1,11 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir, totalmem } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { createGardenDeskCore } from "@gardendesk/core";
 import { type EmbeddingResult, INFERENCE_PROFILE, type InferenceProfile } from "@gardendesk/shared";
-import { readCanonicalModelManifest, verifyModelFile } from "../models.js";
+import { prepareAgentModelStore } from "./agent-model-store.js";
 
 const modelRoot = join(process.cwd(), "packages/eval/.generated/models");
-const modelFiles = new Map([
-  ["qwen3-embedding-0.6b-q8_0", join(modelRoot, "qwen3-embedding-0.6b-q8_0.gguf")],
-  [INFERENCE_PROFILE.modelId, join(modelRoot, `${INFERENCE_PROFILE.modelId}.gguf`)],
-]);
-
-async function prepareModelStore(): Promise<void> {
-  const manifest = await readCanonicalModelManifest();
-  const installed = [];
-  for (const [modelId, path] of modelFiles) {
-    const asset = manifest.models.find((candidate) => candidate.id === modelId);
-    if (asset === undefined) throw new Error(`Canonical model missing: ${modelId}`);
-    await verifyModelFile(asset, path);
-    installed.push({
-      modelId,
-      sha256: asset.sha256,
-      byteLength: asset.byteLength,
-      runtimeBuild: INFERENCE_PROFILE.runtimeBuild,
-      storeKey: basename(path),
-      installedAt: new Date().toISOString(),
-    });
-  }
-  await writeFile(
-    join(modelRoot, "installed-models.json"),
-    JSON.stringify({ schemaVersion: 1, models: installed }, null, 2),
-  );
-}
-
 async function generate(profile: InferenceProfile, modelId: string) {
   const workspaceDir = await mkdtemp(join(tmpdir(), `garden-desk-m2-${profile}-`));
   try {
@@ -58,7 +31,7 @@ async function generate(profile: InferenceProfile, modelId: string) {
   }
 }
 
-await prepareModelStore();
+await prepareAgentModelStore(modelRoot);
 console.log("M2 macOS: running Qwen3 embedding canary.");
 const workspaceDir = await mkdtemp(join(tmpdir(), "garden-desk-m2-embedding-"));
 let embedding: EmbeddingResult;
@@ -70,7 +43,7 @@ try {
   });
   try {
     embedding = await core.embed({
-      modelId: "qwen3-embedding-0.6b-q8_0",
+      modelId: INFERENCE_PROFILE.encoderId,
       input: "Garden Desk offline retrieval smoke",
       contextSize: 512,
     });

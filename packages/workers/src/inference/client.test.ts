@@ -5,6 +5,7 @@ import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
+import { text } from "node:stream/consumers";
 import { InferenceWorkerRequestSchema } from "@gardendesk/shared";
 import { describe, expect, it } from "vitest";
 import type {
@@ -12,7 +13,6 @@ import type {
   NativeWorkerLauncher,
   NativeWorkerLaunchRequest,
 } from "../native/launcher.js";
-import { WindowsNativeWorkerLauncher } from "../native/windows.js";
 import { InferenceWorkerClient, InferenceWorkerError } from "./client.js";
 import { serverRequest } from "./server-http.js";
 
@@ -23,9 +23,7 @@ class ScriptLauncher implements NativeWorkerLauncher {
 
   async launch(_request: NativeWorkerLaunchRequest): Promise<NativeWorkerHandle> {
     this.launches += 1;
-    const child = spawn(process.execPath, ["-e", this.script], {
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+    const child = spawn(process.execPath, ["-e", this.script], { stdio: "pipe" });
     return {
       process: child,
       async dispose() {
@@ -59,8 +57,14 @@ const largeGeneration = InferenceWorkerRequestSchema.parse({
 
 function completionServer() {
   return createServer((req, res) => {
-    if (req.url === "/health") {
-      res.end("{}");
+    if (req.url === "/status") {
+      res.end(
+        JSON.stringify({
+          ready: true,
+          maximum_context_tokens: 32768,
+          memory_actual: { allocated_bytes: 4096 },
+        }),
+      );
       return;
     }
     req.resume();
@@ -74,10 +78,7 @@ function completionServer() {
 }
 
 it("accepts 16384 tool tokens with the pinned server event metadata", async () => {
-  const socket =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\garden-desk-stream-${process.pid}`
-      : join(tmpdir(), `garden-desk-stream-${process.pid}.sock`);
+  const socket = join(tmpdir(), `garden-desk-stream-${process.pid}.sock`);
   const event = `data: ${JSON.stringify({
     choices: [
       {
@@ -119,27 +120,18 @@ it("accepts 16384 tool tokens with the pinned server event metadata", async () =
 });
 
 it("reports the server allocation measurements with the inference result", async () => {
-  const socket =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\garden-desk-memory-${process.pid}`
-      : join(tmpdir(), `garden-desk-memory-${process.pid}.sock`);
+  const socket = join(tmpdir(), `garden-desk-memory-${process.pid}.sock`);
   const server = completionServer();
   await new Promise<void>((accept) => server.listen(socket, accept));
   const client = new InferenceWorkerClient(
     {
-      gpu: { backend: "cuda", memoryKind: "dedicated" },
+      gpu: { backend: "metal", memoryKind: "unified" },
       async launch() {
         const child = Object.assign(new EventEmitter(), {
           stdout: new PassThrough(),
           stderr: new PassThrough(),
           stdin: new PassThrough(),
         });
-        setTimeout(() => {
-          child.stderr.write(
-            "load_tensors: CUDA0 model buffer size = 12000.00 MiB\nllama_kv_cache: CUDA0 KV buffer size = 256.00 MiB\nllama_memory_recurrent: CUDA0 RS buffer size = 128.00 MiB\ngraph_reserve: CUDA0 compute buffer size = 64.00 MiB\nllama_context: CUDA_Host output buffer size = 2.00 MiB\n",
-          );
-          child.stdout.write("listening on unix://private");
-        }, 0);
         return {
           process: child as unknown as NativeWorkerHandle["process"],
           connect: () => createConnection(socket),
@@ -159,7 +151,7 @@ it("reports the server allocation measurements with the inference result", async
       timeoutMs: 2_000,
     });
     expect(result).toMatchObject({
-      memory: { gpuMemoryBytes: 12448 * 1024 ** 2, cpuRamBytes: 2 * 1024 ** 2 },
+      memory: { gpuMemoryBytes: 4096 },
     });
   } finally {
     await client.unload();
@@ -207,41 +199,41 @@ describe("M2 inference worker containment", () => {
       (error) => error instanceof InferenceWorkerError && error.code === "cancelled",
     );
   });
-
-  it.skipIf(process.platform === "win32" && process.arch === "x64")(
-    "reports unsupported Windows launcher platforms as typed unsupported",
-    async () => {
-      await expect(
-        new WindowsNativeWorkerLauncher().launch({
-          workerEntryPath: "unused",
-          memoryBudgetBytes: 1024,
-        }),
-      ).rejects.toMatchObject({ code: "unsupported" });
-    },
-  );
 });
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: one transport case keeps its server and cleanup together.
 it("uses private HTTP, reuses the server, and cancels a stream before reuse", async () => {
-  const socket =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\garden-desk-test-${process.pid}`
-      : join(tmpdir(), `garden-desk-test-${process.pid}.sock`);
+  const socket = join(tmpdir(), `garden-desk-test-${process.pid}.sock`);
+  let cancelled = 0;
+  let pending = 0;
+  let stale = false;
   const server = createServer((req, res) => {
     if (req.url !== "/v1/chat/completions") {
-      res.end(req.url === "/slots" ? "[]" : "{}");
+      res.end(
+        JSON.stringify({
+          ready: true,
+          active_requests: pending ? [{ prompt_tokens: 100, generated_tokens: 7 }] : [],
+          requests: { cancelled },
+          transport: { pending, restarts: 0, status_stale: stale },
+          maximum_context_tokens: 32768,
+          memory_actual: { allocated_bytes: 4096 },
+        }),
+      );
       return;
     }
-    let body = "";
-    req.setEncoding("utf8").on("data", (chunk) => {
-      body += chunk;
-    });
-    req.on("end", () => {
+    void text(req).then((body) => {
       res.writeHead(200, { "Content-Type": "text/event-stream" });
       res.write(
         `data: ${JSON.stringify({ choices: [{ delta: { reasoning_content: "private thought" } }] })}\n\n`,
       );
-      if (JSON.parse(body).max_tokens === 1) return;
+      if (JSON.parse(body).max_tokens === 1) {
+        pending = 1;
+        res.once("close", () => {
+          cancelled++;
+          pending = 0;
+        });
+        return;
+      }
       res.end(
         `data: ${JSON.stringify({ choices: [{ delta: { content: '{"result":"ok"}' }, finish_reason: "stop" }], usage: { prompt_tokens: 100, completion_tokens: 4 }, timings: { prompt_n: 10, prompt_ms: 5, predicted_n: 4, predicted_ms: 8 } })}\n\ndata: [DONE]\n\n`,
       );
@@ -250,7 +242,6 @@ it("uses private HTTP, reuses the server, and cancels a stream before reuse", as
   await new Promise<void>((accept) => server.listen(socket, accept));
   let launches = 0;
   const launcher: NativeWorkerLauncher = {
-    availableMemoryBytes: async () => 2 ** 34 - launches * 2 ** 30,
     async launch() {
       launches++;
       const child = Object.assign(new EventEmitter(), {
@@ -258,7 +249,6 @@ it("uses private HTTP, reuses the server, and cancels a stream before reuse", as
         stderr: new PassThrough(),
         stdin: new PassThrough(),
       });
-      setTimeout(() => child.stdout.write("listening on unix://private"), 0);
       return {
         process: child as unknown as NativeWorkerHandle["process"],
         connect: () => createConnection(socket),
@@ -271,6 +261,20 @@ it("uses private HTTP, reuses the server, and cancels a stream before reuse", as
   const client = new InferenceWorkerClient(launcher, "unused");
   const base = { modelPath: "m", modelByteLength: 8e9, memoryBudgetBytes: 2 ** 34, timeoutMs: 2e3 };
   const auto = InferenceWorkerRequestSchema.parse({ ...largeGeneration, contextSize: "auto" });
+  const cancel = () => {
+    const controller = new AbortController();
+    return expect(
+      client.execute({
+        ...base,
+        request: InferenceWorkerRequestSchema.parse({ ...auto, maxTokens: 1 }),
+        signal: controller.signal,
+        ...(stale && { onThinkingDelta: () => controller.abort() }),
+        onContext: (used, capacity) => {
+          if (used === 107 && capacity === 32768) controller.abort();
+        },
+      }),
+    ).rejects.toMatchObject({ code: "cancelled" });
+  };
   try {
     const result = await client.execute({ ...base, request: auto });
     expect(result).toMatchObject({
@@ -278,19 +282,15 @@ it("uses private HTTP, reuses the server, and cancels a stream before reuse", as
       value: { result: "ok" },
       performance: { promptTokens: 10, outputTokens: 4 },
     });
-    const controller = new AbortController();
-    await expect(
-      client.execute({
-        ...base,
-        request: InferenceWorkerRequestSchema.parse({ ...auto, maxTokens: 1 }),
-        signal: controller.signal,
-        onThinkingDelta: () => controller.abort(),
-      }),
-    ).rejects.toMatchObject({ code: "cancelled" });
-    await expect(client.execute({ ...base, request: auto })).resolves.toMatchObject({
-      operation: "generate",
-    });
+    await cancel();
+    await client.execute({ ...base, request: auto });
+    expect(cancelled).toBe(1);
     expect(launches).toBe(1);
+    stale = true;
+    await cancel();
+    stale = false;
+    await client.execute({ ...base, request: auto });
+    expect(launches).toBe(2);
   } finally {
     await client.unload();
     await new Promise<void>((accept) => server.close(() => accept()));

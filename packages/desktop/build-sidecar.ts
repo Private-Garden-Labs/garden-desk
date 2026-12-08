@@ -132,7 +132,7 @@ export async function buildSidecar(mode: DesktopBuildMode, check = false): Promi
   await chmod(installed, 0o755);
   if (check) run(process.execPath, debugSidecarCheckArguments(repositoryRoot, installed));
   const executableSha256 = await sha256(installed);
-  const resources = await installResources({ executableSha256, signingMode }, targetTriple(), mode);
+  const resources = await installResources({ executableSha256, signingMode }, targetTriple());
   const record = {
     schemaVersion: 1,
     buildMode: mode,

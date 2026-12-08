@@ -4,7 +4,7 @@ import { chmod, lstat, readdir, readFile, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { createSessionDebugSnapshot } from "./session.js";
 import { createDebugFixture, type DebugFixture, IDS } from "./session-fixture.js";
 
@@ -12,45 +12,15 @@ const run = promisify(execFile);
 const cleanup = new Set<string>();
 let fixture: DebugFixture | undefined;
 
-if (process.platform === "win32") vi.setConfig({ testTimeout: 30_000 });
-
 async function json(path: string): Promise<Record<string, unknown>> {
   return JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
 }
 
 async function assertPrivateTree(path: string): Promise<void> {
-  if (process.platform === "win32") {
-    await assertWindowsPrivateTree(path);
-    return;
-  }
   const state = await lstat(path);
   expect(state.mode & 0o077).toBe(0);
   if (!state.isDirectory()) return;
   for (const name of await readdir(path)) await assertPrivateTree(join(path, name));
-}
-
-async function assertWindowsPrivateTree(path: string): Promise<void> {
-  const script = `
-$ErrorActionPreference = 'Stop'
-$root = [Environment]::GetEnvironmentVariable('GARDEN_DESK_TEST_SNAPSHOT_PATH', 'Process')
-$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-$items = @((Get-Item -LiteralPath $root -Force)) + @(Get-ChildItem -LiteralPath $root -Recurse -Force)
-foreach ($item in $items) {
-  if ($item.PSIsContainer) {
-    $acl = [IO.Directory]::GetAccessControl($item.FullName)
-  } else {
-    $acl = [IO.File]::GetAccessControl($item.FullName)
-  }
-  $rules = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]))
-  if ($rules.Count -eq 0 -or @($rules | Where-Object { $_.IdentityReference.Value -ne $sid }).Count -ne 0) { throw 'non-owner snapshot access rule' }
-}
-$rootAcl = [IO.Directory]::GetAccessControl($root)
-if (-not $rootAcl.AreAccessRulesProtected) { throw 'snapshot root inherits access rules' }
-`;
-  await run("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], {
-    env: { ...process.env, GARDEN_DESK_TEST_SNAPSHOT_PATH: path },
-    windowsHide: true,
-  });
 }
 
 async function debugDirectories(): Promise<Set<string>> {

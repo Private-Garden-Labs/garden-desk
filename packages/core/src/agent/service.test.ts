@@ -239,6 +239,36 @@ describe("persisted chat agent cancellation", () => {
   });
 });
 
+it("drains to one task under memory pressure and admits queued tasks when memory returns", async () => {
+  let low = false;
+  const capacity = new AgentRunCapacity(3, () => low);
+  const signal = new AbortController().signal;
+  const [first, second, third] = await Promise.all(
+    Array.from({ length: 3 }, () => capacity.acquire(signal)),
+  );
+  low = true;
+  expect(capacity.overLimit).toBe(true);
+  const admitted: number[] = [];
+  const queued = [1, 2, 3].map((id) =>
+    capacity.acquire(signal).then((release) => {
+      admitted.push(id);
+      return release;
+    }),
+  );
+  first?.();
+  second?.();
+  expect(capacity.overLimit).toBe(false);
+  await Promise.resolve();
+  expect(admitted).toEqual([]);
+  third?.();
+  const next = await queued[0];
+  expect(admitted).toEqual([1]);
+  low = false;
+  next?.();
+  for (const release of await Promise.all(queued.slice(1))) release();
+  expect(admitted).toEqual([1, 2, 3]);
+});
+
 describe("agent run memory capacity", () => {
   it("queues work above capacity and releases it in order", async () => {
     const capacity = new AgentRunCapacity(1);

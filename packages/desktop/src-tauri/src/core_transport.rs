@@ -1,59 +1,82 @@
-use std::io::{Read, Write};
-#[cfg(unix)]
+use std::io::Write;
+use std::path::Path;
 use std::time::Duration;
-#[cfg(windows)]
-use std::time::{Duration, Instant};
 
-#[cfg(unix)]
-fn connect(endpoint: &str) -> std::io::Result<std::os::unix::net::UnixStream> {
-    std::os::unix::net::UnixStream::connect(endpoint)
+const MAX_RESPONSE_BYTES: u64 = 192 * 1024 * 1024;
+
+pub(crate) struct Transport {
+    endpoint: String,
+    #[cfg(windows)]
+    pipe_guard: std::path::PathBuf,
 }
 
-#[cfg(windows)]
-fn transient_pipe_open_error(error: &std::io::Error) -> bool {
-    matches!(error.raw_os_error(), Some(2 | 231))
-}
-
-#[cfg(windows)]
-fn connect(endpoint: &str) -> std::io::Result<std::fs::File> {
-    let deadline = Instant::now() + Duration::from_secs(5);
-    loop {
-        match std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(endpoint)
-        {
-            Ok(stream) => return Ok(stream),
-            Err(error) if transient_pipe_open_error(&error) && Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            Err(error) => return Err(error),
+impl Transport {
+    pub(crate) fn new(endpoint: String, _core_resources: &Path) -> Self {
+        Self {
+            endpoint,
+            #[cfg(windows)]
+            pipe_guard: _core_resources.join("garden-desk-pipe-guard.exe"),
         }
     }
-}
 
-pub(crate) fn exchange(endpoint: &str, request: &str) -> Result<Vec<u8>, String> {
-    const MAX_RESPONSE_BYTES: u64 = 192 * 1024 * 1024;
-    let mut stream = connect(endpoint).map_err(|error| error.to_string())?;
     #[cfg(unix)]
-    {
+    pub(crate) fn exchange(
+        &self,
+        request: &str,
+        read_timeout: Duration,
+    ) -> Result<Vec<u8>, String> {
+        use std::io::Read;
+        use std::os::unix::net::UnixStream;
+
+        let mut stream = UnixStream::connect(&self.endpoint).map_err(|error| error.to_string())?;
         stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
+            .set_read_timeout(Some(read_timeout))
             .map_err(|error| error.to_string())?;
         stream
             .set_write_timeout(Some(Duration::from_secs(5)))
             .map_err(|error| error.to_string())?;
+        stream
+            .write_all(request.as_bytes())
+            .map_err(|error| error.to_string())?;
+        let mut response = Vec::new();
+        stream
+            .take(MAX_RESPONSE_BYTES + 1)
+            .read_to_end(&mut response)
+            .map_err(|error| error.to_string())?;
+        if response.len() as u64 > MAX_RESPONSE_BYTES {
+            return Err("Garden Desk Core response exceeded its limit.".to_owned());
+        }
+        Ok(response)
     }
-    stream
-        .write_all(request.as_bytes())
-        .map_err(|error| error.to_string())?;
-    let mut response = Vec::new();
-    stream
-        .take(MAX_RESPONSE_BYTES + 1)
-        .read_to_end(&mut response)
-        .map_err(|error| error.to_string())?;
-    if response.len() as u64 > MAX_RESPONSE_BYTES {
-        return Err("Garden Desk Core response exceeded its limit.".to_owned());
+
+    #[cfg(windows)]
+    pub(crate) fn exchange(
+        &self,
+        request: &str,
+        read_timeout: Duration,
+    ) -> Result<Vec<u8>, String> {
+        use std::os::windows::process::CommandExt;
+        use std::process::{Command, Stdio};
+
+        let mut child = Command::new(&self.pipe_guard)
+            .arg("request")
+            .arg(&self.endpoint)
+            .arg(MAX_RESPONSE_BYTES.to_string())
+            .arg(read_timeout.as_millis().to_string())
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|error| error.to_string())?;
+        let written = child.stdin.take().unwrap().write_all(request.as_bytes());
+        let output = child
+            .wait_with_output()
+            .map_err(|error| error.to_string())?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+        }
+        written.map_err(|error| error.to_string())?;
+        Ok(output.stdout)
     }
-    Ok(response)
 }
