@@ -99,6 +99,15 @@ it("lets Splash size the expert cache within a 24 GiB Mac's 18 GiB inference bud
   expect(args[args.indexOf("--ple-memory") + 1]).toBe("256M");
 });
 
+it("keeps Basalt experts file-backed by default on a 32 GiB Windows host", () => {
+  const args = serverArguments(
+    { modelPath: "model.basalt", contextTokens: "auto", memoryBudgetBytes: 24 * 1024 ** 3 },
+    runtimeAdapters.basalt,
+  );
+  expect(args).toContain("--mmap-experts");
+  expect(args).not.toContain("--resident-cpu-experts");
+});
+
 it("backs the advertised Basalt context before sizing the expert cache", () => {
   const args = serverArguments(
     { modelPath: "model.basalt", contextTokens: "auto", memoryBudgetBytes: 24 * 1024 ** 3 },

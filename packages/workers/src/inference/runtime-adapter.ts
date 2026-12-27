@@ -32,12 +32,13 @@ interface RuntimeAdapter {
   reportsGpuAllocation: boolean;
 }
 
+function defaultPlacement(memoryBudgetBytes: number): ModelPlacement {
+  return { expertsInRam: memoryBudgetBytes >= 36 * 1024 ** 3, ngramOnSsd: true };
+}
+
 export const runtimeAdapters = {
   splash: {
-    defaultPlacement: (memoryBudgetBytes) => ({
-      expertsInRam: memoryBudgetBytes >= 36 * 1024 ** 3,
-      ngramOnSsd: true,
-    }),
+    defaultPlacement,
     unavailable: "This runtime requires an Apple silicon Mac.",
     async launcher({ workspace, runtimePath }) {
       if (process.platform !== "darwin" || process.arch !== "arm64") return undefined;
@@ -74,7 +75,7 @@ export const runtimeAdapters = {
     reportsGpuAllocation: true,
   },
   basalt: {
-    defaultPlacement: () => ({ expertsInRam: true, ngramOnSsd: true }),
+    defaultPlacement,
     unavailable: "This Windows runtime requires an NVIDIA GPU with CUDA compute capability 12.0.",
     launcher: ({ helperPath, runtimePath }) =>
       WindowsNativeWorkerLauncher.detect(
