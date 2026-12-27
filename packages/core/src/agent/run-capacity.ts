@@ -1,3 +1,14 @@
+import { freemem } from "node:os";
+import { HOST_MEMORY_RESERVE_MIB, LOCAL_RUNTIME_ID } from "@gardendesk/shared";
+import { AGENT_WORKER_LIMITS } from "./limits.js";
+
+function hostMemoryIsLow(): boolean {
+  return (
+    LOCAL_RUNTIME_ID === "basalt" &&
+    freemem() < HOST_MEMORY_RESERVE_MIB * 1024 ** 2 + AGENT_WORKER_LIMITS.memoryBytes
+  );
+}
+
 interface Waiter {
   active: boolean;
   accept(release: () => void): void;
@@ -12,7 +23,7 @@ export class AgentRunCapacity {
 
   constructor(
     private readonly maximum: number,
-    private readonly memoryIsLow = () => false,
+    private readonly memoryIsLow = hostMemoryIsLow,
   ) {
     if (!Number.isSafeInteger(maximum) || maximum < 1) throw new Error("invalid_agent_capacity");
   }

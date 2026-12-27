@@ -243,9 +243,7 @@ it("drains to one task under memory pressure and admits queued tasks when memory
   let low = false;
   const capacity = new AgentRunCapacity(3, () => low);
   const signal = new AbortController().signal;
-  const [first, second, third] = await Promise.all(
-    Array.from({ length: 3 }, () => capacity.acquire(signal)),
-  );
+  const [first, second, third] = await Promise.all([1, 2, 3].map(() => capacity.acquire(signal)));
   low = true;
   expect(capacity.overLimit).toBe(true);
   const admitted: number[] = [];

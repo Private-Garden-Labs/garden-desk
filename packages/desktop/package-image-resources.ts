@@ -4,7 +4,7 @@ import { copyFile, mkdir, readdir, realpath, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import manifest from "../../assets/inference-runtime.json" with { type: "json" };
 import basalt from "../../assets/windows-basalt-runtime.json" with { type: "json" };
-import { signExecutable } from "./build-signing.js";
+import { signExecutable, windowsSignatureValid } from "./build-signing.js";
 import { hashFile } from "./package-compliance.js";
 import { stageWindowsBasalt } from "./package-windows-basalt.js";
 import { reportDevelopmentResourceStage } from "./src/dev-resource-progress.js";
@@ -64,6 +64,13 @@ export async function stageRuntime(destination: string): Promise<void> {
   }
 }
 
+function signWindowsRuntime(destination: string): void {
+  for (const name of ["bin/basalt.exe", "python/python.exe"]) {
+    const path = join(destination, name);
+    if (!windowsSignatureValid(path)) signExecutable(path);
+  }
+}
+
 export async function installRuntimeResources(destinationRoot: string): Promise<void> {
   reportDevelopmentResourceStage("inferenceRuntime");
   const destination = join(
@@ -71,6 +78,7 @@ export async function installRuntimeResources(destinationRoot: string): Promise<
     process.platform === "win32" ? "windows-basalt-x64" : "macos-arm64",
   );
   await stageRuntime(destination);
+  if (process.platform === "win32") return signWindowsRuntime(destination);
   if (process.env.APPLE_SIGNING_IDENTITY !== undefined) {
     for (const name of await readdir(destination, { recursive: true })) {
       if (
