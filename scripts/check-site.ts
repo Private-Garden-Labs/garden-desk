@@ -155,7 +155,16 @@ requireText(home, 'href="./releases/"', "home releases link");
 
 const releases = await text("releases/index.html");
 requireText(releases, "bash setup.sh", "build the Mac app from source");
-requireText(releases, "1.4.0", "Mac release version");
+requireText(releases, "1.4.0", "release version");
+const windowsFile = "Garden-Desk-1.4.0-windows-x64.zip";
+const windowsDownload = `https://downloads.gardendesk.ai/v1.4.0/${windowsFile}`;
+requireText(home, windowsDownload, "home download");
+requireText(releases, windowsDownload, "releases download");
+requireText(
+  releases,
+  `${windowsFile}<br />SHA-256 24ea8dbad8bbf7a337adb3da9689811fa87a981f87761de890133310f2262725`,
+  "Windows release checksum",
+);
 
 const sitemap = await text("sitemap.xml");
 for (const route of [
@@ -240,7 +249,8 @@ for (const forbidden of [
 ]) {
   if (assetText.includes(forbidden)) failures.push(`bundle: contains forbidden ${forbidden}`);
 }
-if (/\bfetch\s*\(/u.test(assetText)) failures.push("bundle: contains a network fetch");
+// KaTeX calls fetch() without arguments to read the next token.
+if (/\bfetch\s*\((?!\s*\))/u.test(assetText)) failures.push("bundle: contains a network fetch");
 if (/url\(["']?https?:/iu.test(assetText)) failures.push("bundle: contains a remote asset URL");
 
 const bundledFonts = (await files(join(output, "assets"))).filter(

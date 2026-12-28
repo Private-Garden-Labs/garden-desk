@@ -28,11 +28,31 @@
     <main class="releases" id="main">
       <p class="page-meta"><span data-i18n="version">Version</span> 1.4.0</p>
       <h1 data-i18n="releases.h1">Garden Desk for Mac and Windows.</h1>
-      <p class="lede" data-i18n="releases.lede">
-        Version 1.4.0 is available as source. See the release history for published downloads.
-      </p>
-      <p data-i18n="releases.mac">Apple M3 or later, macOS 26.4 or later, and 24 GB of unified memory or more. Below 48 GB, the app loads parts of the model on demand by default. We verified chat only on a 48 GB Mac.</p>
-      <p data-i18n="releases.win">Windows 11 Pro/Enterprise x64 · Hyper-V · NVIDIA Blackwell (compute capability 12.0)</p>
+      <p class="lede" data-i18n="releases.inside4">On first use, the app downloads missing model files from Hugging Face. Later starts reuse those files.</p>
+      <div class="release-grid">
+        <article class="release-card">
+          <span class="release-icon" aria-hidden="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.6l7.3-1v7.1H3V5.6zm0 12.8l7.3 1v-7h-7.3v6zM11.3 19.6L21 21v-8.5h-9.7v7.1zM11.3 3.4v7.3H21V2l-9.7 1.4z" /></svg>
+          </span>
+          <h2>Windows</h2>
+          <p data-i18n="releases.win">Windows 11 Pro/Enterprise x64 · Hyper-V · NVIDIA Blackwell (compute capability 12.0)</p>
+          <a class="button button-primary" data-download-windows href="https://downloads.gardendesk.ai/v1.4.0/Garden-Desk-1.4.0-windows-x64.zip">
+            <span data-i18n="releases.winDownload">Download the archive</span>
+          </a>
+          <p class="release-file">
+            Garden-Desk-1.4.0-windows-x64.zip<br />SHA-256 24ea8dbad8bbf7a337adb3da9689811fa87a981f87761de890133310f2262725
+          </p>
+          <p class="release-meta" data-i18n="releases.winMeta">Extract the archive, then start the app. Check the SHA-256 first.</p>
+        </article>
+        <article class="release-card">
+          <span class="release-icon" aria-hidden="true">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.8c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-2.9-.8-1.5 0-2.9.9-3.7 2.2-1.6 2.7-.4 6.8 1.1 9 .8 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7 1.3 0 1.7.7 2.9.7 1.2 0 1.9-1.1 2.7-2.2.8-1.2 1.2-2.4 1.2-2.5-.1 0-2.3-.9-2.3-3.6zM14.2 5.9c.6-.8 1-1.8.9-2.9-.9 0-2 .6-2.6 1.4-.6.7-1.1 1.7-.9 2.8 1 0 2-.5 2.6-1.3z" /></svg>
+          </span>
+          <h2>macOS</h2>
+          <p data-i18n="releases.mac">Apple M3 or later, macOS 26.4 or later, and 24 GB of unified memory or more. Below 48 GB, the app loads parts of the model on demand by default. We verified chat only on a 48 GB Mac.</p>
+          <a class="button button-secondary" href="#build" data-i18n="releases.buildTitle">Build it yourself</a>
+        </article>
+      </div>
       <section>
         <h2 data-i18n="releases.insideTitle">What the app uses</h2>
         <ul>
@@ -41,9 +61,8 @@
           <li data-i18n="releases.insideWin">Windows · Basalt · Qwen4-35B-A3B NVFP4 (45.4 GB) + Qwen3-Embedding-0.6B (625 MB)</li>
           <li data-i18n="releases.inside3">The inference runtime and the sealed work environment.</li>
         </ul>
-        <p data-i18n="releases.inside4">On first use, the app downloads missing model files from Hugging Face. Later starts reuse those files.</p>
       </section>
-      <section>
+      <section id="build">
         <h2 data-i18n="releases.buildTitle">Build it yourself</h2>
         <p data-i18n="releases.build1">You can also build Garden Desk from source. Clone the repository:</p>
         <pre><code>git clone git@github.com:private-garden-labs/garden-desk.git</code></pre>
