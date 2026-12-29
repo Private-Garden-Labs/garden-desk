@@ -10,11 +10,11 @@
       "source": {
         "host": "huggingface.co",
         "repository": "unsloth/Qwen4-35B-A3B-GGUF",
-        "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+        "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
         "file": "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf"
       },
       "byteLength": 23664328800,
-      "sha256": "e726deb276e49404c7f4c9f9b095755f658504fc7a2debd81c23f50be45f7d76",
+      "sha256": "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433",
       "license": "Apache-2.0",
       "redistribution": {
         "status": "development",
@@ -30,7 +30,7 @@
       "source": {
         "host": "huggingface.co",
         "repository": "unsloth/Qwen4-35B-A3B-GGUF",
-        "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+        "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
         "file": "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"
       },
       "byteLength": 11520258240,
@@ -49,13 +49,13 @@
       "bundlePath": "draft/config.json",
       "source": {
         "host": "huggingface.co",
-        "repository": "RadixArk/Qwen4-35B-A3B-Dflash2",
-        "revision": "cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7",
+        "repository": "incoai/Qwen4-35B-A3B-DFlash2",
+        "revision": "c5a9152602aa9af9165e518f1df3aa09688217fe",
         "file": "config.json"
       },
       "byteLength": 2072,
       "sha256": "62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f",
-      "license": "NOASSERTION",
+      "license": "Apache-2.0",
       "redistribution": {
         "status": "development",
         "reviewOwner": "repository_owner"
@@ -69,13 +69,13 @@
       "bundlePath": "draft/model.safetensors",
       "source": {
         "host": "huggingface.co",
-        "repository": "RadixArk/Qwen4-35B-A3B-Dflash2",
-        "revision": "cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7",
+        "repository": "incoai/Qwen4-35B-A3B-DFlash2",
+        "revision": "c5a9152602aa9af9165e518f1df3aa09688217fe",
         "file": "model.safetensors"
       },
-      "byteLength": 790326352,
-      "sha256": "50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d",
-      "license": "NOASSERTION",
+      "byteLength": 790326328,
+      "sha256": "9b707b7f542bedc150929ccaa303f1d9a86214d9ea8dabdb24f09189373881a1",
+      "license": "Apache-2.0",
       "redistribution": {
         "status": "development",
         "reviewOwner": "repository_owner"
@@ -90,7 +90,7 @@
       "source": {
         "host": "huggingface.co",
         "repository": "unsloth/Qwen4-35B-A3B-GGUF",
-        "revision": "85a51187d937d87d799be9a10fa30732ee31432c",
+        "revision": "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
         "file": "mmproj-BF16.gguf"
       },
       "byteLength": 902822144,
