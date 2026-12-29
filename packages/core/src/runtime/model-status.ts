@@ -1,12 +1,19 @@
 import type {
   GenerationContextLimitReason,
   GpuMemoryKind,
+  ModelLoadProgress,
   ModelRuntimeStatus,
   StructuredGenerationResult,
 } from "@gardendesk/shared";
 import { INFERENCE_PROFILE } from "@gardendesk/shared";
 
 export const DEFAULT_MODEL_ID = INFERENCE_PROFILE.modelId;
+
+export function overallLoadProgress(progress: ModelLoadProgress | undefined) {
+  if (!progress) return undefined;
+  const completed = progress.phase === "preparing" ? 0 : 50;
+  return { phase: progress.phase, percent: completed + Math.floor(progress.percent / 2) };
+}
 
 export interface ModelRuntimeMeasurements {
   memoryBudgetBytes?: number;

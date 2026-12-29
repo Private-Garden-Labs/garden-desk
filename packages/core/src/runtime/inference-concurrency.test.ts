@@ -1,4 +1,5 @@
 import type { AuditEventInput } from "@gardendesk/shared";
+import { InferenceWorkerClient } from "@gardendesk/workers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { InferencePort } from "./inference.js";
 import type { ModelResolver } from "./models.js";
@@ -111,7 +112,61 @@ describe("M3 queued resident worker", () => {
   });
 });
 
+it("keeps one loading percentage across the runtime handoff", async () => {
+  const models = modelResolver();
+  const samples: Array<number | undefined> = [];
+  const worker = new InferenceWorkerClient(
+    {
+      async launch(): Promise<never> {
+        samples.push((await inference.modelStatus()).loadProgress?.percent);
+        worker.loadProgress = { phase: "loading", percent: 14 };
+        samples.push((await inference.modelStatus()).loadProgress?.percent);
+        throw new Error("end of startup fixture");
+      },
+    },
+    "unused",
+  );
+  const inference = new InferenceSupervisor(
+    worker,
+    models,
+    new ResourceScheduler(12 * GiB),
+    () => {},
+  );
+  models.loadProgress = { phase: "preparing", percent: 99 };
+  samples.push((await inference.modelStatus()).loadProgress?.percent);
+  models.loadProgress = undefined;
+  await expect(inference.generate(generationInput)).rejects.toMatchObject({ code: "worker_crash" });
+  expect(samples).toEqual([49, 50, 57]);
+  expect((await inference.modelStatus()).loadProgress).toBeUndefined();
+});
+
 describe("M3 model preparation containment", () => {
+  it("starts the inference timer after the first model download", async () => {
+    vi.useFakeTimers();
+    const models = modelResolver();
+    const resolve = models.resolve.bind(models);
+    vi.spyOn(models, "resolve").mockImplementation(async (id, signal) => {
+      vi.advanceTimersByTime(600_000);
+      return resolve(id, signal);
+    });
+    const port: InferencePort = {
+      async unload() {
+        return false;
+      },
+      async execute(execution) {
+        expect(execution.timeoutMs).toBe(300_000);
+        return success(execution);
+      },
+    };
+    const inference = new InferenceSupervisor(
+      port,
+      models,
+      new ResourceScheduler(12 * GiB),
+      () => {},
+    );
+    await inference.generate(generationInput);
+  });
+
   it("returns a fixed error when model preparation fails", async () => {
     const inference = new InferenceSupervisor(
       {

@@ -118,7 +118,7 @@ describe("ActivityCluster rendering", () => {
 });
 
 describe("thinking activity presentation", () => {
-  it("keeps thinking collapsed and selectable during and after the run", () => {
+  it("shows active thinking and collapses it as soon as the step finishes", () => {
     const thinking = row({
       id: "p",
       detail: "First thought\nSecond thought",
@@ -133,18 +133,17 @@ describe("thinking activity presentation", () => {
       finishedDurationMs: undefined,
     });
     const finishedMarkup = renderCluster({
-      rows: [thinking],
-      working: false,
+      rows: [{ ...thinking, status: "done", title: "Thought for 4s" }],
+      working: true,
       failed: false,
-      finishedDurationMs: 4_000,
-      forceExpandedRowId: "p",
+      finishedDurationMs: undefined,
     });
     expect(liveMarkup).toContain(
-      'aria-expanded="false" class="activity-row-label activity-row-shimmer"',
+      'aria-expanded="true" class="activity-row-label activity-row-shimmer"',
     );
-    expect(liveMarkup).not.toContain('disabled=""');
-    expect(liveMarkup).not.toContain("Second thought");
-    expect(finishedMarkup).toContain(">Thought</button>");
+    expect(liveMarkup).toContain("Second thought");
+    expect(finishedMarkup).toContain('aria-expanded="false" class="activity-row-label"');
+    expect(finishedMarkup).not.toContain('disabled=""');
     expect(finishedMarkup).not.toContain("Second thought");
   });
 });

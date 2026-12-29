@@ -4,10 +4,12 @@ import type {
   AgentRunSummary,
   AttachmentSummary,
   CommandSummary,
+  ModelLoadProgress,
 } from "@gardendesk/shared";
 import { useLayoutEffect, useRef } from "react";
 import type { ArtifactSaveResult } from "../artifact-actions.js";
-import { t } from "../i18n/index.js";
+import { currentLocale, t } from "../i18n/index.js";
+import en from "../i18n/locales/en.json";
 import type { TimelineItem } from "../state.js";
 import { EmptyConversation } from "./empty-conversation.js";
 import { attachmentsByUserMessage } from "./message-attachments.js";
@@ -30,6 +32,7 @@ interface ConversationProps {
   selectedStepId?: string | undefined;
   performance: AgentRunPerformance | null;
   runId: string | undefined;
+  loadProgress?: ModelLoadProgress | undefined;
   thinkingByStep?: Readonly<Record<string, string>> | undefined;
   working?: boolean | undefined;
   activeRunState?: string | undefined;
@@ -49,10 +52,30 @@ function showsInConversation(item: TimelineItem): boolean {
   return item.kind !== "activity" || !HIDDEN_CONVERSATION_EVENTS.has(item.eventType ?? "");
 }
 
-function conversationEntries(timeline: TimelineItem[]): OrderedEntry[] {
+function conversationEntries(
+  timeline: TimelineItem[],
+  runId: string | undefined,
+  progress?: ModelLoadProgress,
+): OrderedEntry[] {
   const entries: OrderedEntry[] = timeline
     .filter(showsInConversation)
     .map((item, order) => ({ createdAt: item.createdAt, item, kind: "timeline", order }));
+  if (progress) {
+    const step = entries.findLast(
+      ({ item }) => item.runId === runId && item.eventType === "inference.started",
+    );
+    if (step?.item.text === en["step.loadingModel"]) {
+      const label = {
+        preparing: "model.preparingFiles",
+        loading: "step.loadingModel",
+        warming: "model.warming",
+      } as const;
+      const percent = (progress.percent / 100).toLocaleString(currentLocale(), {
+        style: "percent",
+      });
+      step.item = { ...step.item, text: `${t(label[progress.phase])} ${percent}` };
+    }
+  }
   return entries.sort(
     (left, right) => left.createdAt.localeCompare(right.createdAt) || left.order - right.order,
   );
@@ -84,14 +107,15 @@ export function Conversation({
   selectedStepId,
   performance,
   runId,
+  loadProgress,
   thinkingByStep = {},
-  working = false,
   activeRunState,
+  working = activeRunState === "queued" || activeRunState === "running",
   childRuns = [],
   onOpenChild,
   hidden = false,
 }: ConversationProps) {
-  const entries = conversationEntries(timeline);
+  const entries = conversationEntries(timeline, runId, working ? loadProgress : undefined);
   const scrollContainer = useRef<HTMLElement>(null);
   const followsLatest = useRef(true);
   const savedScroll = useRef(0);

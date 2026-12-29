@@ -2,8 +2,6 @@ import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 // biome-ignore lint/style/noRestrictedImports: this regression uses the private inference transport.
 import { createConnection } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { InferenceWorkerRequestSchema } from "@gardendesk/shared";
 import { describe, expect, it } from "vitest";
@@ -11,6 +9,7 @@ import type { NativeWorkerHandle } from "../native/launcher.js";
 import { InferenceWorkerClient } from "./client.js";
 import { encodeInferenceResponse, InferenceResponseDecoder } from "./frames.js";
 import { InferenceWorkerError } from "./resident-worker.js";
+import { testSocket } from "./socket-test-support.js";
 import { inferenceFailureResponse } from "./worker-errors.js";
 
 const privateData =
@@ -18,13 +17,19 @@ const privateData =
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: keep the private server and its cleanup in one regression.
 it("keeps a healthy resident server after a generation token limit", async () => {
-  const socket =
-    process.platform === "win32"
-      ? `\\\\.\\pipe\\garden-desk-limit-${process.pid}`
-      : join(tmpdir(), `garden-desk-limit-${process.pid}.sock`);
+  const socket = testSocket("limit");
   const server = createServer((req, res) => {
     req.resume();
-    if (req.url === "/health") return void res.end("{}");
+    if (req.url === "/status") {
+      res.end(
+        JSON.stringify({
+          ready: true,
+          maximum_context_tokens: 512,
+          memory_actual: { allocated_bytes: 4096 },
+        }),
+      );
+      return;
+    }
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     res.end(
       `data: ${JSON.stringify({ choices: [{ delta: { content: "{" }, finish_reason: "length" }], usage: { prompt_tokens: 3, completion_tokens: 1 }, timings: { prompt_n: 3, prompt_ms: 1, predicted_n: 1, predicted_ms: 1 } })}\n\ndata: [DONE]\n\n`,
@@ -39,7 +44,6 @@ it("keeps a healthy resident server after a generation token limit", async () =>
           stderr: new PassThrough(),
           stdin: new PassThrough(),
         });
-        setTimeout(() => child.stdout.write("listening on unix://private"), 0);
         return {
           process: child as unknown as NativeWorkerHandle["process"],
           connect: () => createConnection(socket),

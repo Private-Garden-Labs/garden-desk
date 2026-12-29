@@ -35,7 +35,7 @@ interface PrimaryRunInput {
   knownContextTokens?: number;
   database: DatabasePort;
   definitions: MarkdownDefinitionLibrary;
-  history: { messages: ConversationMessage[]; summary?: string };
+  history: { messages: ConversationMessage[]; summary?: string; taskCreatedAt?: string };
   jobs: JobStore;
   laws?: LawContext;
   run: AgentRunSummary;

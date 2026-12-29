@@ -58,7 +58,7 @@ export class ChatAgentLoop {
     };
     const request = {
       modelId: input.modelId,
-      messages: withCurrentTimeContext(messages, this.clock),
+      messages,
       tools,
       contextSize: this.requestedContextSize,
       maxTokens: this.contextTokens,
@@ -115,7 +115,7 @@ export class ChatAgentLoop {
           [
             {
               role: "system",
-              text: input.systemPrompt("compaction"),
+              text: `${input.systemPrompt("compaction")}\n\n${this.clock}`,
             },
             { role: "user", text: prompt },
           ],
@@ -245,7 +245,10 @@ export class ChatAgentLoop {
         : Math.max(8_192, input.contextTokens));
     const registry = createToolRegistry(input);
     const performance = emptyPerformance();
-    const state = initialToolState(initialChatMessages(input));
+    const messages = initialChatMessages(input);
+    const state = initialToolState(
+      input.history?.taskCreatedAt ? messages : withCurrentTimeContext(messages, this.clock),
+    );
     const recovery: ChatRecoveryState = { inferenceRetryUsed: false };
     const turns = Math.min(HARD_TURN_LIMIT, input.agent.steps);
     for (let turn = 0; turn < turns; turn += 1) {

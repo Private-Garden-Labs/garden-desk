@@ -28,7 +28,7 @@ import { MarkdownDefinitionLibrary } from "./markdown-definition-library.js";
 import { runPrimaryAgent } from "./primary-run.js";
 import { AgentRunCapacity } from "./run-capacity.js";
 import { type ActiveRun, activeRunSnapshot, guestStartDuring } from "./service-active.js";
-import { persistFailedRun, persistSuccessfulRun } from "./service-audit.js";
+import { persistFailedRun, persistStartedRun, persistSuccessfulRun } from "./service-audit.js";
 import { AgentImageInspector } from "./service-image.js";
 import { agentHistory, inferenceRunContext } from "./service-results.js";
 import { SessionSummaryQueue } from "./service-summary-queue.js";
@@ -59,7 +59,7 @@ export class AgentService {
     >,
     launcher: CodeAgentLauncher,
     private readonly audit: AuditLog,
-    maximumConcurrentRuns = 1,
+    guestCapacity = 1,
     private readonly definitions = new MarkdownDefinitionLibrary(resolve(process.cwd(), "prompts")),
     private readonly commands = new CommandLibrary(resolve(process.cwd(), "prompts/commands")),
   ) {
@@ -70,9 +70,9 @@ export class AgentService {
       launcher,
       new AgentInputResolver(database, store),
       AGENT_WORKER_LIMITS,
-      maximumConcurrentRuns,
+      guestCapacity,
     );
-    this.runCapacity = new AgentRunCapacity(maximumConcurrentRuns);
+    this.runCapacity = new AgentRunCapacity(Math.max(3, guestCapacity));
     this.summaryQueue = new SessionSummaryQueue(
       inference,
       conversations,
@@ -154,9 +154,7 @@ export class AgentService {
     const controller = new AbortController();
     const finished = Promise.resolve()
       .then(async () => await this.execute(run, { task, thinking, ...options }, controller.signal))
-      .finally(() => {
-        this.active.delete(run.jobId);
-      });
+      .finally(() => this.active.delete(run.jobId));
     this.active.set(run.jobId, {
       controller,
       finished,
@@ -169,13 +167,11 @@ export class AgentService {
   }
   snapshot(runId: string): AgentRunSnapshot {
     const snapshot = activeRunSnapshot(this.store, this.active.values(), runId);
+    const { run } = snapshot;
     return {
       ...snapshot,
-      sessionTitle: this.conversations.getTitle(snapshot.run.sessionId),
-      guestStart: guestStartDuring(
-        this.sessions.guestStartsFor(snapshot.run.sessionId),
-        snapshot.run,
-      ),
+      sessionTitle: this.conversations.getTitle(run.sessionId),
+      guestStart: guestStartDuring(this.sessions.guestStartsFor(run.sessionId), run),
     };
   }
   settleQuestion = (runId: string, questionId: string, answers?: string[][]): boolean =>
@@ -224,24 +220,23 @@ export class AgentService {
       await this.summaryQueue.waitFor(run.sessionId, signal);
       releaseCapacity = await this.runCapacity.acquire(signal);
       signal.throwIfAborted();
-      this.database.transaction(() => {
-        this.jobs.transition(run.jobId, "running");
-        this.store.transitionRun(run.id, { state: "running" });
-        this.store.appendEvent(
-          run.id,
-          "run.started",
-          "Offline limits: live read-only source, 120 seconds per guest execution, 4 CPUs, 1 GiB memory, and a persistent 128 MiB workspace.",
-        );
-      })();
+      persistStartedRun(this.persistencePorts, run);
       const command = this.commands.resolve(task);
       if (command?.agent !== undefined) this.store.setRunAgent(run.id, command.agent);
       const messages = this.conversations.listMessages(run.sessionId);
       const anchored = this.summaries.load(run.sessionId);
-      if (this.inference.chat === undefined) throw new Error("agent_chat_unavailable");
+      const chat = this.inference.chat?.bind(this.inference);
+      if (chat === undefined) throw new Error("agent_chat_unavailable");
       const result = await runPrimaryAgent({
         reviewCommand: () => this.commands.resolve("/review"),
         ...(command === undefined ? {} : { command }),
-        chat: this.inference.chat.bind(this.inference),
+        chat: async (...args) => {
+          if (this.runCapacity.overLimit) {
+            releaseCapacity?.();
+            releaseCapacity = await this.runCapacity.acquire(signal);
+          }
+          return await chat(...args);
+        },
         contextTokens: "auto",
         database: this.database,
         definitions: this.definitions,
@@ -257,8 +252,16 @@ export class AgentService {
           if (measured) measuredContextTokens = contextAllocatedTokens;
           this.store.setContext(run.id, contextUsedTokens, contextAllocatedTokens);
         },
-        askQuestion: (questions) =>
-          askRunQuestion({ active: this.active, store: this.store, run, signal, questions }),
+        askQuestion: async (questions) => {
+          releaseCapacity?.();
+          releaseCapacity = undefined;
+          try {
+            const { active, store } = this;
+            return await askRunQuestion({ active, store, run, signal, questions });
+          } finally {
+            releaseCapacity = await this.runCapacity.acquire(signal);
+          }
+        },
         run,
         sessions: this.sessions,
         signal,

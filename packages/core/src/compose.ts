@@ -33,8 +33,8 @@ export interface GardenDeskCoreOptions {
   migrationDirectory?: string;
   sessionsOnly?: boolean;
   workerEntryPath?: string;
-  inferenceHelperPath?: string;
   inferenceRuntimePath?: string;
+  inferenceHelperPath?: string;
   agentHelperPath?: string;
   agentImageRoot?: string;
   promptDirectory?: string;
@@ -160,6 +160,8 @@ function assembleGardenDeskCore(services: CoreServices): GardenDeskCore {
     embed: (input, signal) => inference.embed(input, signal),
     inspectImage: (input, signal) => inference.inspectImage(input, signal),
     modelStatus: () => inference.modelStatus(),
+    setModelPlacement: (key, enabled) => inference.setModelPlacement(key, enabled),
+    restartModel: () => inference.restartModel(),
     unloadModel: () => inference.unloadModel(),
     async close() {
       await services.companyPacks.close();
@@ -200,7 +202,7 @@ export async function createGardenDeskCore(
     const configured =
       options.sessionsOnly === true
         ? { service: unavailableInference(), available: false as const, agentSessionCapacity: 0 }
-        : await createInferenceService(options, workspaceRoot, audit);
+        : await createInferenceService(options, scope, audit);
     inference = configured.service;
     inferenceAvailable = configured.available;
     agentSessionCapacity = configured.agentSessionCapacity;

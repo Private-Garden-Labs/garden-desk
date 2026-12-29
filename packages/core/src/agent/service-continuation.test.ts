@@ -17,7 +17,7 @@ function interruptedInference() {
   });
   const inference = {
     async chat(input: ChatInput, signal?: AbortSignal): Promise<ChatGenerationResult> {
-      inputs.push(input);
+      inputs.push({ ...input, messages: [...input.messages] });
       if (inputs.length === 1)
         return chatResult("", [
           { id: "call-draft", name: "python", params: { source: "print('draft')" } },
@@ -54,9 +54,9 @@ describe("persisted chat agent continuation", () => {
       .slice(1)
       .map((message) => [message.role, "text" in message ? message.text : ""]);
     expect(history).toEqual([
-      ["user", "Write the story"],
+      ["user", expect.stringContaining("Write the story")],
       ["assistant", expect.stringContaining("Task cancelled.")],
-      ["user", "Continue"],
+      ["user", expect.stringContaining("Continue")],
     ]);
     expect(history?.[1]?.[1]).toContain("Ran code.");
     await service.close();

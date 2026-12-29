@@ -24,7 +24,7 @@ import { SpecialistView } from "./components/specialist-view.js";
 import { TechnicalDetails } from "./components/technical-details.js";
 import { openAttachment, send } from "./desktop-actions.js";
 import { type DropIntent, useNativeDrop } from "./desktop-drop.js";
-import { initialModelStatus, unloadModel, useModelRefresh } from "./desktop-model.js";
+import { initialModelStatus, modelInUse, unloadModel, useModelRefresh } from "./desktop-model.js";
 import { useDraftPersistence } from "./draft-persistence.js";
 import { t, useLocale } from "./i18n/index.js";
 import { useLaws } from "./laws.js";
@@ -41,8 +41,7 @@ import { agentSteps, desktopThinking } from "./steps.js";
 import { useChildRun } from "./use-child-run.js";
 import { useFolderFiles } from "./use-folder-files.js";
 import { useSecureWorkspace } from "./use-secure-workspace.js";
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: single desktop composition boundary.
-// biome-ignore lint/complexity/noExcessiveLinesPerFunction: single desktop composition boundary.
+// biome-ignore lint/complexity/noExcessiveCognitiveComplexity lint/complexity/noExcessiveLinesPerFunction: single desktop composition boundary.
 export function App({ api, capabilities }: { api: DesktopApi; capabilities: DesktopCapabilities }) {
   useLocale();
   const appearance = useAppearance();
@@ -75,7 +74,7 @@ export function App({ api, capabilities }: { api: DesktopApi; capabilities: Desk
   const folderFileNames = useFolderFiles(api, folder?.id);
   const running =
     submitting || state.activeRun?.state === "queued" || state.activeRun?.state === "running";
-  useModelRefresh(api, state.loaded, running || model.state === "busy", setModel);
+  useModelRefresh(api, state.loaded, running || modelInUse(model), setModel);
   const sessionLoading = state.pendingSessionId !== undefined;
   const desktopReady = state.loaded && !sessionLoading;
   const tasksAllowed = secureWorkspaceAllowsTasks(secureWorkspace.status);
@@ -234,9 +233,9 @@ export function App({ api, capabilities }: { api: DesktopApi; capabilities: Desk
             selectedStepId={state.selectedStepId}
             timeline={state.timeline}
             performance={state.activeRun?.performance ?? null}
+            loadProgress={model.loadProgress}
             runId={state.activeRun?.id}
             thinkingByStep={desktopThinking(state).thinkingByStep}
-            working={state.activeRun?.state === "queued" || state.activeRun?.state === "running"}
             activeRunState={state.activeRun?.state}
           />
           {childOpen ? (
@@ -277,6 +276,7 @@ export function App({ api, capabilities }: { api: DesktopApi; capabilities: Desk
         key={`${childOpen ? selectedChild.id : (state.activeSessionId ?? `new:${state.newSessionFolderId ?? "global"}`)}:${technicalDetailsOpen ? "open" : "closed"}`}
         api={api}
         model={model}
+        setModel={setModel}
         nativeActionMessage={nativeUnavailable}
         onClose={() => setTechnicalDetailsOpen(false)}
         open={technicalDetailsOpen && settingsPage === undefined}

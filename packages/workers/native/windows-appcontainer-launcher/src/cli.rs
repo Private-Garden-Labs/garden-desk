@@ -12,6 +12,7 @@ pub enum Command {
 }
 
 pub struct ServerArguments {
+    pub parent_pid: u32,
     pub executable: PathBuf,
     pub scratch: PathBuf,
     pub memory_bytes: usize,
@@ -33,7 +34,7 @@ pub struct RunArguments {
 pub struct GpuArguments {
     pub backend: Option<process::GpuBackend>,
     pub backend_name: Option<String>,
-    pub device_index: Option<u32>,
+    pub device: Option<String>,
     pub expected_name: Option<String>,
     pub memory_kind: Option<String>,
     pub detected_memory_bytes: Option<usize>,
@@ -65,6 +66,10 @@ fn gpu_arguments(values: &[(String, String)]) -> Result<GpuArguments, Box<dyn Er
     let device_index = optional(values, "--gpu-device-index")
         .map(|value| value.parse::<u32>())
         .transpose()?;
+    let cuda_uuid = optional(values, "--cuda-device-uuid");
+    if cuda_uuid.is_some() && !matches!(backend, Some(process::GpuBackend::Cuda)) {
+        return Err("A CUDA UUID requires the CUDA backend.".into());
+    }
     if device_index.is_some() && backend.is_none() {
         return Err("A GPU device index requires a GPU backend.".into());
     }
@@ -85,7 +90,7 @@ fn gpu_arguments(values: &[(String, String)]) -> Result<GpuArguments, Box<dyn Er
     Ok(GpuArguments {
         backend,
         backend_name,
-        device_index,
+        device: cuda_uuid.or_else(|| device_index.map(|index| index.to_string())),
         expected_name,
         memory_kind,
         detected_memory_bytes: optional(values, "--detected-gpu-memory")
@@ -119,6 +124,7 @@ pub fn parse() -> Result<Command, Box<dyn Error>> {
     }
     match action.as_str() {
         "run-server" => Ok(Command::RunServer(ServerArguments {
+            parent_pid: value(&values, "--parent-pid")?.parse()?,
             executable: PathBuf::from(value(&values, "--executable")?),
             scratch: PathBuf::from(value(&values, "--scratch")?),
             memory_bytes: value(&values, "--memory")?.parse()?,
@@ -144,6 +150,6 @@ pub fn parse() -> Result<Command, Box<dyn Error>> {
             memory_bytes: value(&values, "--memory")?.parse()?,
             gpu: gpu_arguments(&values)?,
         })),
-        _ => Err("Usage: garden-desk-appcontainer-launcher <gpu-info|prepare --read PATH...|run --executable PATH --worker PATH --scratch PATH --memory BYTES [--model PATH] [--gpu-backend cuda|hip --gpu-device-index INDEX]|run-server --executable PATH --scratch PATH --memory BYTES [--read PATH] [--gpu-backend cuda|hip --gpu-device-index INDEX] -- RUNTIME_ARGS...|connect --socket PATH>".into()),
+        _ => Err("Usage: garden-desk-appcontainer-launcher <gpu-info|prepare --read PATH...|run --executable PATH --worker PATH --scratch PATH --memory BYTES [--model PATH] [--gpu-backend cuda|hip --gpu-device-index INDEX]|run-server --parent-pid PID --executable PATH --scratch PATH --memory BYTES [--read PATH] [--gpu-backend cuda --cuda-device-uuid UUID] -- RUNTIME_ARGS...|connect --socket PATH>".into()),
     }
 }

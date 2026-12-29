@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,28 +6,18 @@ import { writePackageCompliance } from "../package-compliance.js";
 
 const roots: string[] = [];
 
-it("keeps the CUDA license free of remote scripts and images", async () => {
-  const notice = await readFile(
-    new URL("../../../assets/licenses/cuda-EULA.html", import.meta.url),
-    "utf8",
-  );
-  expect(notice.match(/<(?:script|img)\b[^>]*\bsrc=["'](?:https?:)?\/\//giu) ?? []).toEqual([]);
-});
-
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })));
 });
 
-async function fixture(): Promise<{ external: string; guest: string; resources: string }> {
+async function fixture(): Promise<{ guest: string; resources: string }> {
   const root = await mkdtemp(join(tmpdir(), "garden-desk-package-compliance-"));
   roots.push(root);
   const resources = join(root, "resources");
   const guest = join(root, "guest.json");
-  const external = join(root, "model.gguf");
   await mkdir(join(resources, "inference", "node_modules"), { recursive: true });
   await writeFile(guest, JSON.stringify({ contents: [] }));
-  await writeFile(external, "model");
-  return { external, guest, resources };
+  return { guest, resources };
 }
 
 const antiword = {
@@ -44,51 +33,20 @@ const antiword = {
 };
 
 describe("package compliance dependency records", () => {
-  it("records the Windows DXCore binding on Windows", async () => {
+  it("records the platform generator and its CPU encoder runtime", async () => {
     const { guest, resources } = await fixture();
     await writePackageCompliance(resources, guest);
-    const notices = JSON.parse(
-      await readFile(join(resources, "THIRD_PARTY_NOTICES.json"), "utf8"),
-    ) as { packages: Array<{ name: string; version: string }> };
-    const dependency = notices.packages.find(({ name }) => name === "Microsoft windows-rs");
-    if (process.platform === "win32") {
-      expect(dependency).toEqual({
-        name: "Microsoft windows-rs",
-        version: "0.61.3",
-        license: "MIT OR Apache-2.0",
-        purpose: "DXCore GPU discovery in the Windows inference helper",
-      });
-    } else {
-      expect(dependency).toBeUndefined();
-    }
+    const notices = JSON.parse(await readFile(join(resources, "THIRD_PARTY_NOTICES.json"), "utf8"));
+    expect(notices.packages).toContainEqual(
+      expect.objectContaining({ name: process.platform === "win32" ? "Basalt" : "Splash" }),
+    );
+    expect(notices.packages).toContainEqual(
+      expect.objectContaining({ name: "onnxruntime", version: "1.32.0" }),
+    );
   });
 });
 
 describe("package compliance manifests", () => {
-  it("records an external model at its packaged path", async () => {
-    const { external, guest, resources } = await fixture();
-    await writePackageCompliance(resources, guest, [
-      { source: external, path: "models/model.gguf" },
-    ]);
-    const manifest = JSON.parse(
-      await readFile(join(resources, "resource-manifest.json"), "utf8"),
-    ) as { files: Array<{ path: string; byteLength: number; sha256: string }> };
-    expect(manifest.files).toContainEqual({
-      path: "models/model.gguf",
-      byteLength: 5,
-      sha256: createHash("sha256").update("model").digest("hex"),
-    });
-  });
-
-  it("rejects duplicate packaged paths", async () => {
-    const { external, guest, resources } = await fixture();
-    await mkdir(join(resources, "models"), { recursive: true });
-    await writeFile(join(resources, "models", "model.gguf"), "staged");
-    await expect(
-      writePackageCompliance(resources, guest, [{ source: external, path: "models/model.gguf" }]),
-    ).rejects.toThrow("duplicate models/model.gguf");
-  });
-
   it("records guest source, patches, notice, size, and purpose", async () => {
     const { guest, resources } = await fixture();
     await writeFile(guest, JSON.stringify({ contents: [antiword] }));

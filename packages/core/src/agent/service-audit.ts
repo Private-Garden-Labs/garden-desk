@@ -26,6 +26,18 @@ function interruptedRunRecord(summary: string, events: AgentEvent[]): string {
     : `${summary} Work done before the stop:\n${steps.join("\n")}`;
 }
 
+export function persistStartedRun(ports: RunPersistencePorts, run: AgentRunSummary): void {
+  ports.database.transaction(() => {
+    ports.jobs.transition(run.jobId, "running");
+    ports.store.transitionRun(run.id, { state: "running" });
+    ports.store.appendEvent(
+      run.id,
+      "run.started",
+      "Offline limits: live read-only source, 120 seconds per guest execution, 4 CPUs, 1 GiB memory, and a persistent 128 MiB workspace.",
+    );
+  })();
+}
+
 export function persistSuccessfulRun(
   ports: RunPersistencePorts,
   run: AgentRunSummary,

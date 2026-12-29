@@ -26,7 +26,6 @@ describe("agent session guest response deadline", () => {
       transport: new AgentHelperTransport(child),
       store: {} as AgentWorkspaceStore,
       temporaryRoot: "/unused",
-      lifecyclePlatform: "macos",
     });
     const execution = session.execute({
       language: "python",

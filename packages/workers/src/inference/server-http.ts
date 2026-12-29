@@ -16,7 +16,11 @@ export class ServerError extends Error {
 
 export function serverFailure(value: unknown): ServerError {
   const text = JSON.stringify(value);
-  if (/out of memory|failed to allocate|alloc.*failed/iu.test(text))
+  if (
+    /out of memory|not enough free memory|insufficient memory|failed to allocate|alloc.*failed/iu.test(
+      text,
+    )
+  )
     return new ServerError(
       "out_of_memory",
       "Graphics memory is not available. Close other applications that use the graphics card and try again.",

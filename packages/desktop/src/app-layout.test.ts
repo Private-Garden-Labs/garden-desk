@@ -28,7 +28,7 @@ describe("desktop window layout", () => {
   it("keeps model identity and runtime controls in the chat header", () => {
     const markup = renderToStaticMarkup(createElement(App, props));
 
-    expect(markup).toContain("Ternary Bonsai 2.5 27B");
+    expect(markup).toContain("Qwen4-35B-A3B");
     expect(markup).not.toContain("Thinking on");
     expect(markup).not.toContain(">G4<");
     expect(markup).toMatch(

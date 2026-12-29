@@ -4,31 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const imageRoot = join(process.cwd(), "packages/workers/images");
 
-function enabledPackages(config: string): string[] {
-  return config
-    .split(/\r?\n/gu)
-    .filter((line) => /^BR2_PACKAGE_[A-Z0-9_]+=y$/u.test(line))
-    .sort();
-}
-
-describe("M3 cross-platform guest runtime", () => {
-  it("enables the same Buildroot packages for macOS and Windows", async () => {
-    const [macos, windows] = await Promise.all(
-      ["aarch64", "x86_64"].map(async (architecture) =>
-        readFile(
-          join(
-            imageRoot,
-            "buildroot-external/configs",
-            `garden_desk_agent_${architecture}_defconfig`,
-          ),
-          "utf8",
-        ),
-      ),
-    );
-
-    expect(enabledPackages(macos ?? "")).toEqual(enabledPackages(windows ?? ""));
-  });
-
+describe("M3 guest runtime", () => {
   it("uses one manifest version for every advertised runtime", async () => {
     const [manifestText, capabilitiesText] = await Promise.all([
       readFile(join(imageRoot, "agent/manifest.json"), "utf8"),

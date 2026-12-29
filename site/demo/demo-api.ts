@@ -82,6 +82,8 @@ export class DemoDesktopApi implements DesktopApi {
     };
   }
 
+  setModelPlacement = demoUnavailable;
+  restartModel = demoUnavailable;
   unloadModel = demoUnavailable;
   chooseFolder = demoUnavailable;
   classifyDroppedPaths = demoUnavailable;

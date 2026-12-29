@@ -137,16 +137,14 @@ requireText(home, "social-card.png", "home");
 requireText(home, "data-scene", "home garden scene");
 requireText(home, "github.com/private-garden-labs/garden-desk", "home source link");
 requireText(home, "open source", "home open-source claim");
-requireText(home, "One download", "home differentiation");
 requireText(home, "Nothing to configure", "home differentiation");
 requireText(home, "Nothing tracked", "home differentiation");
 requireText(home, "No way online", "home differentiation");
 requireText(home, 'class="format-strip"', "home static format strip");
 requireText(home, "data-reveal", "home scroll motion");
-requireText(home, "Ternary Bonsai 2 27B", "home model");
-requireText(home, "Qwen3.8-27B", "home model provenance");
-requireText(home, "16 GB unified memory", "home macOS requirement");
-requireText(home, "12 GB dedicated VRAM", "home Windows requirement");
+requireText(home, "Qwen4-35B-A3B", "home model");
+requireText(home, "M3", "home Mac requirement");
+requireText(home, "24 GB", "home Mac memory");
 requireText(home, "Open it. Point it. Ask it.", "home how it works");
 requireText(home, 'id="how-it-works"', "home how-it-works anchor");
 requireText(home, 'id="requirements"', "home requirements anchor");
@@ -156,16 +154,22 @@ requireText(home, "OpenCode + Ollama", "home comparison");
 requireText(home, 'href="./releases/"', "home releases link");
 
 const releases = await text("releases/index.html");
-for (const download of [
-  "https://downloads.gardendesk.ai/v1.3.0/Garden-Desk-1.3.0-macos-arm64.dmg",
-  "https://downloads.gardendesk.ai/v1.3.0/Garden-Desk-1.3.0-windows-x64.zip",
+requireText(releases, "bash setup.sh", "build the Mac app from source");
+requireText(releases, "1.4.0", "release version");
+for (const [file, sha256] of [
+  [
+    "Garden-Desk-1.4.0-macos-arm64.dmg",
+    "8eb73d488759ba0b2f6df87ddeec8f920da0086c7f1f5b0f3be875cd2a21ca8c",
+  ],
+  [
+    "Garden-Desk-1.4.0-windows-x64.zip",
+    "24ea8dbad8bbf7a337adb3da9689811fa87a981f87761de890133310f2262725",
+  ],
 ]) {
+  const download = `https://downloads.gardendesk.ai/v1.4.0/${file}`;
   requireText(home, download, "home download");
   requireText(releases, download, "releases download");
-  const file = download.split("/").at(-1)?.replaceAll(".", "\\.");
-  if (!new RegExp(`${file}<br ?/?>SHA-256 [0-9a-f]{64}`).test(releases)) {
-    failures.push(`releases SHA-256: missing for ${download}`);
-  }
+  requireText(releases, `${file}<br />SHA-256 ${sha256}`, "release checksum");
 }
 
 const sitemap = await text("sitemap.xml");
@@ -251,7 +255,8 @@ for (const forbidden of [
 ]) {
   if (assetText.includes(forbidden)) failures.push(`bundle: contains forbidden ${forbidden}`);
 }
-if (/\bfetch\s*\(/u.test(assetText)) failures.push("bundle: contains a network fetch");
+// KaTeX calls fetch() without arguments to read the next token.
+if (/\bfetch\s*\((?!\s*\))/u.test(assetText)) failures.push("bundle: contains a network fetch");
 if (/url\(["']?https?:/iu.test(assetText)) failures.push("bundle: contains a remote asset URL");
 
 const bundledFonts = (await files(join(output, "assets"))).filter(

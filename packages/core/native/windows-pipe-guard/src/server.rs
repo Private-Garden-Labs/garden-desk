@@ -128,7 +128,7 @@ fn connect(pipe: Pointer) -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
     let error = unsafe { GetLastError() };
-    if error == ERROR_PIPE_CONNECTED {
+    if matches!(error, ERROR_PIPE_CONNECTED | ERROR_NO_DATA) {
         Ok(())
     } else {
         Err(format!("pipe connection failed with {error}").into())
@@ -183,7 +183,14 @@ fn write_all(pipe: Pointer, mut value: &[u8]) -> Result<(), Box<dyn Error>> {
             )
         } == 0
         {
-            return Err(format!("pipe write failed: {}", std::io::Error::last_os_error()).into());
+            let error = unsafe { GetLastError() };
+            if matches!(
+                error,
+                ERROR_BROKEN_PIPE | ERROR_NO_DATA | ERROR_PIPE_NOT_CONNECTED
+            ) {
+                return Ok(());
+            }
+            return Err(format!("pipe write failed with {error}").into());
         }
         value = &value[written as usize..];
     }

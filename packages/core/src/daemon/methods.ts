@@ -15,6 +15,7 @@ import {
 import type { GardenDeskCore } from "../facade.js";
 import { dispatchArtifactMethod } from "./artifact-methods.js";
 import { dispatchLawMethod, LAW_METHODS } from "./law-methods.js";
+import { dispatchModelMethod } from "./model-methods.js";
 import { dispatchQuestionMethod } from "./question-methods.js";
 import { dispatchRecordMethod } from "./record-methods.js";
 import { failure, success } from "./responses.js";
@@ -196,6 +197,7 @@ async function cancelJob(core: GardenDeskCore, request: RpcRequest): Promise<Rpc
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: the exhaustive protocol switch keeps routing explicit.
 async function dispatchMethod(core: GardenDeskCore, request: RpcRequest): Promise<RpcResponse> {
+  if (request.method.startsWith("model.")) return dispatchModelMethod(core, request);
   if (LAW_METHODS.has(request.method)) return dispatchLawMethod(core, request);
   switch (request.method) {
     case "commands.list":
@@ -258,10 +260,6 @@ async function dispatchMethod(core: GardenDeskCore, request: RpcRequest): Promis
       return questionMethod(core, request);
     case "agent.dismissQuestion":
       return questionMethod(core, request);
-    case "model.status":
-      return success(request, await core.modelStatus());
-    case "model.unload":
-      return success(request, { unloaded: await core.unloadModel() });
     case "jobs.cancel":
       return cancelJob(core, request);
     case "skills.list":

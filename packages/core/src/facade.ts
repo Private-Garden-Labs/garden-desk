@@ -13,6 +13,8 @@ import type {
   LawCitations,
   LawJurisdictionSummary,
   MessageRole,
+  ModelPlacement,
+  ModelRuntimeStatus,
   SessionDraft,
   SessionPage,
   SessionSummary,
@@ -33,6 +35,8 @@ import type {
 
 export interface GardenDeskCorePorts extends InferenceService {
   status(): Promise<WorkspaceStatus>;
+  setModelPlacement(key: keyof ModelPlacement, enabled: boolean): Promise<ModelRuntimeStatus>;
+  restartModel(): Promise<ModelRuntimeStatus>;
   listCommands(): Promise<CommandSummary[]>;
   addFolder(rootPath: string): Promise<FolderSummary>;
   listFolders(): Promise<FolderSummary[]>;
@@ -160,6 +164,9 @@ function inferencePorts(ports: GardenDeskCorePorts) {
     inspectImage: (input: ImageInspectionInput, signal?: AbortSignal) =>
       ports.inspectImage(input, signal),
     modelStatus: () => ports.modelStatus(),
+    setModelPlacement: (key: keyof ModelPlacement, enabled: boolean) =>
+      ports.setModelPlacement(key, enabled),
+    restartModel: () => ports.restartModel(),
     unloadModel: () => ports.unloadModel(),
   };
 }

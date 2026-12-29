@@ -103,11 +103,11 @@ function activityRowState(row: ActivityRow, live: boolean, opened: boolean) {
   const detail = rowDetail(row, live);
   const hasDetail = detail !== undefined;
   const shimmering = live && row.status === "running";
-  const liveThinking = live && row.kind === "thinking" && hasDetail;
+  const liveThinking = shimmering && row.kind === "thinking" && hasDetail;
   return {
-    canToggle: hasDetail,
+    canToggle: hasDetail && !liveThinking,
     detail,
-    expanded: opened,
+    expanded: liveThinking || opened,
     hasDetail,
     liveThinking,
     shimmering,

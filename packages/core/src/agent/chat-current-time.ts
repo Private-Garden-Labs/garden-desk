@@ -21,8 +21,7 @@ function localIsoTimestamp(now: Date, timeZone: string): string {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}.${parts.fractionalSecond}${offset}`;
 }
 
-export function currentTimeContext(
-  guidance: string,
+export function hostClockSnapshot(
   now = new Date(),
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 ): string {
@@ -30,8 +29,11 @@ export function currentTimeContext(
     "Current host date and time:",
     `- Local: ${localIsoTimestamp(now, timeZone)} [${timeZone}]`,
     `- UTC: ${now.toISOString()}`,
-    guidance,
   ].join("\n");
+}
+
+export function currentTimeContext(guidance: string): string {
+  return `${hostClockSnapshot()}\n${guidance}`;
 }
 
 export function withCurrentTimeContext(

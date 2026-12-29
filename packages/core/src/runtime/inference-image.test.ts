@@ -1,46 +1,34 @@
-import { createHash } from "node:crypto";
 // biome-ignore lint/style/noRestrictedImports: isolated image fixtures use temporary files.
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AuditEventInput } from "@gardendesk/shared";
 import { FakeInferenceWorker } from "@gardendesk/workers";
-import { afterEach, describe, expect, it } from "vitest";
-import { ModelResolver } from "./models.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ModelResolver } from "./models.js";
 import { ResourceScheduler } from "./scheduler.js";
 import { InferenceSupervisor } from "./supervisor.js";
 
 const roots: string[] = [];
 const GiB = 1024 * 1024 * 1024;
-const generationInput = {
+const chatInput = {
   modelId: "test-model",
-  prompt: "ready",
-  jsonSchema: { type: "object" },
-  contextSize: 512,
+  messages: [{ role: "user" as const, text: "ready" }],
+  tools: [],
+  contextSize: "auto" as const,
   maxTokens: 8,
+  temperature: 0,
+  thinking: "none" as const,
 };
 
 async function modelResolver(): Promise<ModelResolver> {
   const root = await mkdtemp(join(tmpdir(), "garden-desk-image-models-"));
   roots.push(root);
-  const bytes = Buffer.from("model");
-  await writeFile(join(root, "model.gguf"), bytes);
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
-  await writeFile(
-    join(root, "installed-models.json"),
-    JSON.stringify({
-      schemaVersion: 1,
-      models: ["test-model", "test-projector"].map((modelId) => ({
-        modelId,
-        sha256,
-        byteLength: bytes.length,
-        runtimeBuild: "fake",
-        storeKey: "model.gguf",
-        installedAt: new Date().toISOString(),
-      })),
-    }),
-  );
-  return ModelResolver.open(root);
+  const path = join(root, "model.gguf");
+  await writeFile(path, "model");
+  return {
+    resolve: async () => ({ path, byteLength: 5, async dispose() {} }),
+  } as unknown as ModelResolver;
 }
 
 afterEach(async () => {
@@ -48,14 +36,16 @@ afterEach(async () => {
 });
 
 describe("M3 image inference residency", () => {
-  it("unloads chat inference, stages the model pair, and audits one image", async () => {
+  it("keeps the chat model loaded across an image inspection", async () => {
     const events: AuditEventInput[] = [];
     const imageRoot = await mkdtemp(join(tmpdir(), "garden-desk-image-inference-"));
     roots.push(imageRoot);
     const imagePath = join(imageRoot, "image.png");
     await writeFile(imagePath, "image");
+    const worker = new FakeInferenceWorker();
+    const unload = vi.spyOn(worker, "unload");
     const inference = new InferenceSupervisor(
-      new FakeInferenceWorker(),
+      worker,
       await modelResolver(),
       new ResourceScheduler(12 * GiB),
       (event) => events.push(event),
@@ -68,7 +58,7 @@ describe("M3 image inference residency", () => {
         },
       },
     );
-    await inference.generate(generationInput);
+    await inference.chat(chatInput);
     await expect(
       inference.inspectImage({
         imagePath,
@@ -77,8 +67,14 @@ describe("M3 image inference residency", () => {
         prompt: "Inspect it.",
       }),
     ).resolves.toBe("Image facts.");
-    await expect(inference.modelStatus()).resolves.toMatchObject({ state: "unloaded" });
-    expect(events.map((event) => event.type)).toEqual(["inference.generate", "inference.vision"]);
+    await inference.chat(chatInput);
+    expect(unload).toHaveBeenCalledTimes(0);
+    expect(events.map((event) => event.type)).toEqual([
+      "inference.chat",
+      "inference.vision",
+      "inference.chat",
+    ]);
+    await inference.close();
   });
 });
 

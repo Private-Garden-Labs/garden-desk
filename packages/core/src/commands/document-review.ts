@@ -164,11 +164,13 @@ async function lawSearchPhrases(
   const result = await chat(
     request,
     input.signal,
-    {},
+    input.onContext ? { onContext: input.onContext } : {},
     { requestId: randomUUID(), jobId: JobIdSchema.parse(randomUUID()) },
   ).catch((error: unknown) => {
     throw reviewFailure(error);
   });
+  const capacity = result.memory.contextSizeTokens;
+  if (capacity !== undefined) input.onContext?.(result.contextUsedTokens, capacity, true);
   try {
     const phrases: unknown = JSON.parse(
       result.text.slice(result.text.indexOf("["), result.text.lastIndexOf("]") + 1),
@@ -191,6 +193,8 @@ async function packagedLaw(
   if (laws === undefined) return undefined;
   const phrases = await lawSearchPhrases(input, chat, {
     ...settings,
+    thinking: "none",
+    maxTokens: Math.min(settings.maxTokens, 1_024),
     messages: [
       { role: "system", text: input.systemPrompt("law-search-phrases") },
       { role: "user", text: JSON.stringify({ jurisdiction: laws.name, extractedText: text }) },
@@ -239,7 +243,7 @@ export async function reviewDocument(
     modelId: input.modelId,
     contextSize: input.contextTokens,
     maxTokens:
-      input.contextTokens === "auto" ? INFERENCE_PROFILE.maximumContextTokens : input.contextTokens,
+      input.contextTokens === "auto" ? INFERENCE_PROFILE.defaultContextTokens : input.contextTokens,
     temperature: 1,
     thinking: input.thinking ?? DEFAULT_THINKING_LEVEL,
     tools: [],

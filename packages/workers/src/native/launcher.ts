@@ -1,5 +1,5 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import type { Duplex } from "node:stream";
+import type { Duplex, Readable } from "node:stream";
 
 export interface NativeWorkerLaunchRequest {
   workerEntryPath: string;
@@ -11,6 +11,8 @@ export interface NativeWorkerLaunchRequest {
 
 export interface NativeWorkerHandle {
   process: ChildProcessWithoutNullStreams;
+  engineDiagnostics?: Readable;
+  ready?(): Promise<boolean>;
   connect?(): Duplex;
   dispose(): Promise<void>;
 }
@@ -18,12 +20,11 @@ export interface NativeWorkerHandle {
 export interface NativeWorkerLauncher {
   readonly gpu?:
     | {
-        backend: "cuda" | "hip" | "metal";
+        backend: "metal" | "cuda";
         memoryKind?: "dedicated" | "unified";
         detectedMemoryBytes?: number;
       }
     | undefined;
-  availableMemoryBytes?(): Promise<number | undefined>;
   launch(request: NativeWorkerLaunchRequest): Promise<NativeWorkerHandle>;
 }
 

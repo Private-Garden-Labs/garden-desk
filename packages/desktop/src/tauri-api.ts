@@ -23,6 +23,7 @@ import type {
 import { invokeDesktop, withDevelopmentError } from "./development-errors.js";
 import { tauriFolderApi } from "./tauri-folders.js";
 import { tauriLawApi } from "./tauri-laws.js";
+import { tauriModelApi } from "./tauri-model.js";
 import { record } from "./tauri-parse.js";
 import { tauriRecordApi } from "./tauri-records.js";
 import { tauriSkillApi } from "./tauri-skills.js";
@@ -102,12 +103,7 @@ export const tauriDesktopApi: DesktopApi = {
   async configureSecureWorkspace() {
     return invokeDesktop("configure_secure_workspace", parseSecureWorkspaceSetupResult);
   },
-  async getModelStatus() {
-    return invokeDesktop("model_status", (value) => ModelRuntimeStatusSchema.parse(value));
-  },
-  async unloadModel() {
-    return invokeDesktop("unload_model", (value) => record(value).unloaded === true);
-  },
+  ...tauriModelApi,
   async chooseFolder() {
     return invokeDesktop("choose_folder", (value) =>
       value === null ? undefined : FolderSummarySchema.parse(value),

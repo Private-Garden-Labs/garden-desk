@@ -1,18 +1,18 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { lstat, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { createConnection, createServer } from "node:net";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGardenDeskCore, daemonEndpoint, startDaemon } from "@gardendesk/core";
+import { FolderSummarySchema, SessionPageSchema, SessionSummarySchema } from "@gardendesk/shared";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  FolderSummarySchema,
-  PROTOCOL_VERSION,
-  type RpcResponse,
-  RpcResponseSchema,
-  SessionPageSchema,
-  SessionSummarySchema,
-} from "@gardendesk/shared";
-import { afterEach, describe, expect, it } from "vitest";
+  rpc,
+  rpcMethod,
+  rpcResult,
+  waitForRpc,
+  windowsPipeSecurity,
+} from "./m1-daemon-test-support.js";
 
 const temporaryRoots: string[] = [];
 const itWindows = process.platform === "win32" ? it : it.skip;
@@ -27,13 +27,6 @@ async function createTestCore(workspaceDir: string) {
   return createGardenDeskCore({ workspaceDir, modelStoreDir, profile: "local16" });
 }
 
-interface WindowsPipeSecurityReport {
-  currentUserOnly: boolean;
-  currentUserSid: string;
-  restrictedConnectionDenied: boolean;
-  sddl: string;
-}
-
 async function temporaryRoot(prefix = "garden-desk-m1-"): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), prefix));
   temporaryRoots.push(root);
@@ -45,75 +38,6 @@ afterEach(async () => {
     temporaryRoots.splice(0).map((path) => rm(path, { recursive: true, force: true })),
   );
 });
-
-interface RpcMethodInput {
-  method: string;
-  params: Record<string, unknown>;
-  protocolVersion?: number;
-  timeoutMs?: number;
-}
-
-function rpcMethod(endpoint: string, input: RpcMethodInput): Promise<RpcResponse> {
-  return new Promise((accept, reject) => {
-    const socket = createConnection(endpoint);
-    let output = "";
-    socket.setEncoding("utf8");
-    socket.setTimeout(input.timeoutMs ?? 5000, () => socket.destroy(new Error("RPC timed out.")));
-    socket.on("data", (chunk) => (output += chunk));
-    socket.once("error", reject);
-    socket.once("connect", () => {
-      socket.write(
-        `${JSON.stringify({ jsonrpc: "2.0", id: "gate", method: input.method, params: input.params, protocolVersion: input.protocolVersion ?? PROTOCOL_VERSION })}\n`,
-      );
-    });
-    socket.once("end", () => {
-      try {
-        accept(RpcResponseSchema.parse(JSON.parse(output)));
-      } catch (error) {
-        reject(error);
-      }
-    });
-  });
-}
-
-function rpc(
-  endpoint: string,
-  protocolVersion: number = PROTOCOL_VERSION,
-  timeoutMs = 5000,
-): Promise<RpcResponse> {
-  return rpcMethod(endpoint, {
-    method: "status",
-    params: {},
-    protocolVersion,
-    timeoutMs,
-  });
-}
-
-function rpcResult(response: RpcResponse): unknown {
-  if ("result" in response) return response.result;
-  throw new Error("RPC method failed.");
-}
-function windowsPipeSecurity(endpoint: string): WindowsPipeSecurityReport {
-  const helper = join(
-    process.cwd(),
-    "packages/core/native/windows-pipe-guard/.generated/garden-desk-pipe-guard.exe",
-  );
-  const result = spawnSync(helper, ["probe", endpoint], { encoding: "utf8" });
-  if (result.status !== 0) throw new Error(result.stderr || "Windows pipe security probe failed.");
-  return JSON.parse(result.stdout) as WindowsPipeSecurityReport;
-}
-
-async function waitForRpc(endpoint: string): Promise<void> {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    try {
-      await rpc(endpoint, PROTOCOL_VERSION, 100);
-      return;
-    } catch {
-      await new Promise((accept) => setTimeout(accept, 25));
-    }
-  }
-  throw new Error("Daemon did not become responsive.");
-}
 
 async function restartDaemon(core: Awaited<ReturnType<typeof createGardenDeskCore>>, root: string) {
   let lastError: unknown;
@@ -223,6 +147,32 @@ describe("M1 daemon and local transport", () => {
     await second.close();
     await core.close();
   });
+});
+
+describe("Windows desktop status polling", () => {
+  it.runIf(process.platform === "win32")(
+    "keeps serving after a desktop status request times out",
+    async () => {
+      const root = await temporaryRoot();
+      const core = await createTestCore(root);
+      const daemon = await startDaemon(core, root);
+      const status = await core.modelStatus();
+      const reply = Promise.withResolvers<typeof status>();
+      const readStatus = vi.spyOn(core, "modelStatus").mockReturnValueOnce(reply.promise);
+      try {
+        await expect(
+          rpcMethod(daemon.endpoint, { method: "model.status", params: {}, timeoutMs: 200 }),
+        ).rejects.toThrow("RPC timed out");
+        expect(readStatus).toHaveBeenCalledOnce();
+        reply.resolve(status);
+        await waitForRpc(daemon.endpoint);
+      } finally {
+        reply.resolve(status);
+        await daemon.close();
+        await core.close();
+      }
+    },
+  );
 });
 
 describe("M1 daemon recovery", () => {

@@ -134,6 +134,7 @@ function renderTechnicalDetails(selectedStepId?: string, nativeActionMessage?: s
         contextLimitTokens: 131_072,
         contextLimitReason: "dedicated_memory_above_24_gib",
       }}
+      setModel={() => undefined}
       nativeActionMessage={nativeActionMessage}
       onClose={() => undefined}
       onSelectStep={() => undefined}

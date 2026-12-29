@@ -225,10 +225,13 @@ mod tests {
     #[test]
     fn locks_every_image_runtime_file_from_the_manifest() {
         let root = temporary_root();
-        let vision = root.join("inference").join("vision");
+        let vision = root
+            .join("inference")
+            .join("windows-basalt-x64")
+            .join("bin");
         std::fs::create_dir_all(&vision).expect("vision resources");
-        let executable = vision.join("llama-mtmd-cli.exe");
-        let library = vision.join("mtmd.dll");
+        let executable = vision.join("basalt.exe");
+        let library = vision.join("cudart64_13.dll");
         write(&executable, b"runtime").expect("runtime fixture");
         write(&library, b"library").expect("library fixture");
         let runtime_hash =
@@ -236,13 +239,19 @@ mod tests {
         let library_hash = file_sha256(&mut File::open(&library).expect("library")).expect("hash");
         let manifest = serde_json::json!({
             "files": [
-                {"path": "inference/vision/llama-mtmd-cli.exe", "sha256": runtime_hash},
-                {"path": "inference/vision/mtmd.dll", "sha256": library_hash}
+                {"path": "inference/windows-basalt-x64/bin/basalt.exe", "sha256": runtime_hash},
+                {"path": "inference/windows-basalt-x64/bin/cudart64_13.dll", "sha256": library_hash}
             ]
         });
-        let locks = lock_resource_prefix(&root, &manifest, "inference/vision", "inference")
-            .expect("valid runtime");
+        let locks = lock_resource_prefix(
+            &root,
+            &manifest,
+            "inference/windows-basalt-x64/bin",
+            "inference",
+        )
+        .expect("valid runtime");
         assert_eq!(locks.len(), 2);
+        drop(locks);
         remove_dir_all(root).expect("cleanup");
     }
 }

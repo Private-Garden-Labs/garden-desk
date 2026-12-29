@@ -77,18 +77,17 @@ function sandboxProfile(
   request: NativeWorkerLaunchRequest,
   temporaryRoot: string,
   deniedPaths: string[],
-  runtimeExecutable: string,
+  { runtimeExecutable, runtimeRoot }: { runtimeExecutable: string; runtimeRoot: string },
 ): string {
-  const runtimeExecutables = [runtimeExecutable];
   const protectedRules = [...deniedPaths, ...credentialPaths()]
     .map((path) => `(subpath ${literal(path)})`)
     .join(" ");
   const server = request.serverArguments !== undefined;
-  const readPaths = server
-    ? [dirname(runtimeExecutable)]
-    : runtimeReadPaths(request.workerEntryPath);
+  const readPaths =
+    request.modelPath !== undefined ? [runtimeRoot] : runtimeReadPaths(request.workerEntryPath);
   const modelPaths =
     request.readPaths ?? (request.modelPath === undefined ? [] : [request.modelPath]);
+  const readable = [...new Set([...modelPaths, ...modelPaths.map(dirname)])];
   const socket = literal(join(temporaryRoot, "s.sock"));
   return [
     "(version 1)",
@@ -101,28 +100,40 @@ function sandboxProfile(
         ]
       : []),
     '(deny mach-lookup (global-name "com.apple.securityd"))',
-    hostDataDeny(readPaths, temporaryRoot, runtimeExecutable, modelPaths),
+    hostDataDeny(readPaths, temporaryRoot, runtimeExecutable, readable),
     `(deny file-write* (require-not (subpath ${literal(temporaryRoot)})))`,
     "(deny process-fork)",
     "(deny process-exec)",
-    `(allow process-exec ${runtimeExecutables.map((path) => `(literal ${literal(path)})`).join(" ")})`,
+    `(allow process-exec (require-all (process-path "/usr/bin/sandbox-exec") (literal ${literal(runtimeExecutable)})))`,
+    ...(server
+      ? [
+          `(allow process-fork (process-path ${literal(runtimeExecutable)}))`,
+          `(allow process-exec (require-all (process-path ${literal(runtimeExecutable)}) (literal ${literal(join(runtimeRoot, "engine/splash"))})))`,
+        ]
+      : []),
     `(allow file-read* (literal ${literal(runtimeExecutable)}))`,
     ...SYSTEM_READ_PATHS.map((path) => `(allow file-read* (subpath ${literal(path)}))`),
     ...readPaths.map((path) => `(allow file-read* (subpath ${literal(path)}))`),
-    ...modelPaths.map((path) => `(allow file-read* (literal ${literal(path)}))`),
+    ...readable.map((path) => `(allow file-read* (literal ${literal(path)}))`),
     `(allow file-read* (subpath ${literal(temporaryRoot)}))`,
     `(allow file-write* (subpath ${literal(temporaryRoot)}))`,
     ...(protectedRules === "" ? [] : [`(deny file-read* ${protectedRules})`]),
   ].join("\n");
 }
 
+function killGroup(pid: number) {
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+  }
+}
+
 export class MacOsNativeWorkerLauncher implements NativeWorkerLauncher {
   readonly gpu = { backend: "metal", memoryKind: "unified" } as const;
   constructor(
     private readonly deniedPaths: string[] = [],
-    private readonly runtimeExecutable: string = resolve(
-      "packages/eval/.generated/inference/macos-arm64/llama-server",
-    ),
+    private readonly runtimeRoot = resolve("packages/eval/.generated/inference/macos-arm64"),
   ) {}
 
   // biome-ignore lint/complexity/noExcessiveLinesPerFunction: sandbox construction and process cleanup remain paired.
@@ -130,30 +141,59 @@ export class MacOsNativeWorkerLauncher implements NativeWorkerLauncher {
     if (process.platform !== "darwin" || process.arch !== "arm64") {
       throw new NativeWorkerLaunchError("unsupported", "unsupported_native_worker_platform");
     }
-    const temporaryAlias = await mkdtemp(join(tmpdir(), "gd-"));
-    const temporaryRoot = await realpath(temporaryAlias);
+    const server = request.serverArguments !== undefined;
     const runtime =
-      request.serverArguments === undefined ? process.execPath : this.runtimeExecutable;
-    const profile = sandboxProfile(request, temporaryRoot, this.deniedPaths, runtime);
-    const args = [
-      "-p",
-      profile,
-      runtime,
-      ...(request.serverArguments === undefined
+      request.modelPath === undefined
+        ? process.execPath
+        : await realpath(join(this.runtimeRoot, "python/bin/python3"));
+    const temporaryRoot = await realpath(await mkdtemp(join(tmpdir(), "gd-")));
+    const profile = sandboxProfile(request, temporaryRoot, this.deniedPaths, {
+      runtimeExecutable: runtime,
+      runtimeRoot: this.runtimeRoot,
+    });
+    const socket = join(temporaryRoot, "s.sock");
+    const program =
+      request.modelPath === undefined
         ? [
             "--conditions=gardendesk-runtime",
             request.workerEntryPath,
             "--memory-budget",
             String(request.memoryBudgetBytes),
           ]
-        : ["--host", join(temporaryRoot, "s.sock"), ...request.serverArguments]),
-    ];
-    if (request.serverArguments === undefined && request.modelPath !== undefined)
-      args.push("--model", request.modelPath);
+        : server
+          ? [
+              "-I",
+              "-B",
+              "-u",
+              join(this.runtimeRoot, "splash-server.py"),
+              request.modelPath,
+              "--host",
+              `unix:${socket}`,
+              ...(request.serverArguments ?? []),
+            ]
+          : [
+              "-I",
+              "-B",
+              "-u",
+              join(this.runtimeRoot, "encoder.py"),
+              request.modelPath,
+              String(request.memoryBudgetBytes),
+            ];
+    const args = ["-p", profile, runtime, ...program];
     const child = spawn("/usr/bin/sandbox-exec", args, {
       cwd: temporaryRoot,
+      detached: server,
       env: {
         HOME: temporaryRoot,
+        ...(request.modelPath === undefined
+          ? {}
+          : {
+              SPLASH_DATA_DIR: temporaryRoot,
+              SPLASH_APP_PID: String(process.pid),
+              HF_HUB_OFFLINE: "1",
+              TOKENIZERS_PARALLELISM: "false",
+              HF_HUB_DISABLE_TELEMETRY: "1",
+            }),
         TMPDIR: temporaryRoot,
         PATH: "/usr/bin:/bin",
         NODE_NO_WARNINGS: "1",
@@ -173,7 +213,8 @@ export class MacOsNativeWorkerLauncher implements NativeWorkerLauncher {
       async dispose() {
         if (disposed) return;
         disposed = true;
-        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+        if (server && child.pid !== undefined) killGroup(child.pid);
+        else child.kill("SIGKILL");
         await exited;
         await rm(temporaryRoot, { recursive: true, force: true });
       },

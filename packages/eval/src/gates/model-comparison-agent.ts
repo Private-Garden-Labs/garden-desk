@@ -12,18 +12,14 @@ import { cases as financial } from "../stress/specialist-financial-review.js";
 import { prepareSpecialistFiles, type SpecialistCase } from "../stress/specialist-fixtures.js";
 import { cases as chronology } from "../stress/specialist-matter-chronology.js";
 import { prepareAgentModelStore } from "./agent-model-store.js";
-import { developmentInferenceWorkerEntryPath } from "./development-inference-path.js";
+import {
+  developmentAgentHelperPath,
+  developmentInferenceWorkerEntryPath,
+} from "./development-inference-path.js";
 
 const repository = process.cwd();
-const macos = process.platform === "darwin";
 const label = argument("--label") ?? INFERENCE_PROFILE.modelId;
-const runtimeDirectory =
-  argument("--runtime") ??
-  join(
-    repository,
-    "packages/eval/.generated/inference",
-    macos ? "macos-arm64" : "windows-cuda-x64",
-  );
+const runtimeDirectory = argument("--runtime");
 const imageRoot = argument("--images") ?? join(repository, "packages/workers/images");
 const selected = argument("--cases")?.split(",");
 const cases = [...chronology, ...obligations, ...comparison, ...financial].filter(
@@ -38,32 +34,15 @@ function argument(name: string): string | undefined {
 async function openCore(root: string): Promise<GardenDeskCore> {
   const modelStoreDir = join(repository, "packages/eval/.generated/models");
   await prepareAgentModelStore(modelStoreDir);
-  const macosHelper = join(
-    repository,
-    "packages/workers/native/macos-vz-helper/.generated/garden-desk-vz-helper",
-  );
   return createGardenDeskCore({
     workspaceDir: join(root, "state"),
     modelStoreDir,
     profile: "auto",
     migrationDirectory: join(repository, "packages/core/src/workspace/migrations"),
     promptDirectory: join(repository, "prompts"),
-    workerEntryPath: macos ? developmentInferenceWorkerEntryPath() : "",
-    ...(macos
-      ? {}
-      : {
-          inferenceHelperPath: join(
-            repository,
-            "packages/workers/native/windows-appcontainer-launcher/.generated/garden-desk-appcontainer-launcher.exe",
-          ),
-        }),
-    inferenceRuntimePath: join(runtimeDirectory, macos ? "llama-server" : "llama-server.exe"),
-    agentHelperPath: macos
-      ? macosHelper
-      : join(
-          repository,
-          "packages/workers/native/windows-hcs-helper/.generated/garden-desk-hcs-helper.exe",
-        ),
+    workerEntryPath: developmentInferenceWorkerEntryPath(),
+    ...(runtimeDirectory && { inferenceRuntimePath: runtimeDirectory }),
+    agentHelperPath: developmentAgentHelperPath(),
     agentImageRoot: imageRoot,
   });
 }
@@ -174,7 +153,7 @@ for (const task of cases) {
 }
 const summary = {
   label,
-  runtime: runtimeDirectory,
+  runtime: runtimeDirectory ?? INFERENCE_PROFILE.runtimeBuild,
   cases: rows.length,
   succeeded: rows.filter((row) => row.succeeded).length,
   specialistPrecision:

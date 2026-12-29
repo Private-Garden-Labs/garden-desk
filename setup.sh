@@ -3,7 +3,19 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 if [[ "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
-  echo 'This setup requires Apple silicon macOS. On Windows, use setup.ps1.' >&2
+  echo 'Garden Desk requires macOS 26.4 or later on an Apple M3 or later.' >&2
+  exit 1
+fi
+version=$(sw_vers -productVersion)
+major=${version%%.*}
+minor=${version#*.}; minor=${minor%%.*}
+if (( major < 26 || (major == 26 && minor < 4) )); then
+  echo 'Garden Desk requires macOS 26.4 or later.' >&2
+  exit 1
+fi
+chip=$(sysctl -n machdep.cpu.brand_string)
+if [[ ! "$chip" =~ ^Apple[[:space:]]M([0-9]+) ]] || (( BASH_REMATCH[1] < 3 )); then
+  echo 'Garden Desk requires an Apple M3 or later.' >&2
   exit 1
 fi
 if [[ "$EUID" == 0 ]]; then
@@ -144,7 +156,7 @@ if $need_guest_image && [[ "$(docker info --format '{{.OSType}}' 2>/dev/null || 
   fi
 fi
 
-confirm 'Install project packages, download missing models and runtime files, build the guest image, and start Garden Desk?'
+confirm 'Install project packages, download missing runtime files, build the guest image, and start Garden Desk?'
 unset COREPACK_ENABLE_NETWORK RUSTUP_AUTO_INSTALL
 pnpm install --frozen-lockfile --prefer-offline
 pnpm setup:assets

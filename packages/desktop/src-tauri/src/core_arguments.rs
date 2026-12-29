@@ -10,14 +10,15 @@ pub(crate) fn add_platform_arguments(
         "--windows-pipe-guard".to_owned(),
         path_text(&core_resources.join("garden-desk-pipe-guard.exe"))?,
         "--inference-runtime".to_owned(),
-        path_text(&core_resources.join("inference/windows-cuda-x64/llama-server.exe"))?,
+        path_text(&core_resources.join("inference/windows-basalt-x64"))?,
+        "--worker-entry".to_owned(),
+        path_text(&core_resources.join("inference/windows-basalt-x64/probe/worker.mjs"))?,
         "--inference-helper".to_owned(),
         path_text(&core_resources.join("inference/garden-desk-appcontainer-launcher.exe"))?,
         "--agent-helper".to_owned(),
         path_text(&core_resources.join("workers/garden-desk-hcs-helper.exe"))?,
         "--agent-image-root".to_owned(),
         path_text(&core_resources.join("workers/images"))?,
-        "--packaged-model-store".to_owned(),
     ]);
     Ok(())
 }
@@ -29,12 +30,11 @@ pub(crate) fn add_platform_arguments(
 ) -> Result<(), String> {
     arguments.extend([
         "--inference-runtime".to_owned(),
-        path_text(&core_resources.join("inference/macos-arm64/llama-server"))?,
+        path_text(&core_resources.join("inference/macos-arm64"))?,
         "--agent-helper".to_owned(),
         path_text(&core_resources.join("workers/garden-desk-vz-helper"))?,
         "--agent-image-root".to_owned(),
         path_text(&core_resources.join("workers/images"))?,
-        "--packaged-model-store".to_owned(),
     ]);
     Ok(())
 }

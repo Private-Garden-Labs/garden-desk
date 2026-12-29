@@ -2,7 +2,6 @@
 import { rename, unlink, writeFile } from "node:fs/promises";
 import { createGardenDeskCore, type GardenDeskCoreOptions } from "../compose.js";
 import { runDebugSessionMode } from "../diagnostics/process.js";
-import { initializeEmptyModelStore } from "../runtime/models.js";
 import { monitorParent, openWithWorkspaceRetry } from "./lifecycle.js";
 import { startDaemon } from "./server.js";
 
@@ -28,11 +27,10 @@ function parentPidArgument(args: string[]): number | undefined {
 interface LaunchOptions {
   agentHelperPath: string | undefined;
   agentImageRoot: string | undefined;
-  inferenceHelperPath: string | undefined;
   inferenceRuntimePath: string | undefined;
+  inferenceHelperPath: string | undefined;
   migrationDirectory: string | undefined;
   modelStoreDir: string;
-  packagedModelStore: boolean;
   parentPid: number | undefined;
   promptDirectory: string | undefined;
   profile: "auto" | "local16";
@@ -58,7 +56,6 @@ function launchOptions(args: string[]): LaunchOptions {
     inferenceRuntimePath: argument(args, "--inference-runtime", false),
     migrationDirectory: argument(args, "--migration-directory", false),
     modelStoreDir,
-    packagedModelStore: args.includes("--packaged-model-store"),
     parentPid: parentPidArgument(args),
     promptDirectory: argument(args, "--prompt-directory", false),
     profile,
@@ -82,11 +79,10 @@ function coreOptions(options: LaunchOptions): GardenDeskCoreOptions {
   }
   if (options.promptDirectory !== undefined) configured.promptDirectory = options.promptDirectory;
   if (options.workerEntryPath !== undefined) configured.workerEntryPath = options.workerEntryPath;
+  if (options.inferenceHelperPath !== undefined)
+    configured.inferenceHelperPath = options.inferenceHelperPath;
   if (options.inferenceRuntimePath !== undefined) {
     configured.inferenceRuntimePath = options.inferenceRuntimePath;
-  }
-  if (options.inferenceHelperPath !== undefined) {
-    configured.inferenceHelperPath = options.inferenceHelperPath;
   }
   if (options.agentHelperPath !== undefined) configured.agentHelperPath = options.agentHelperPath;
   if (options.agentImageRoot !== undefined) configured.agentImageRoot = options.agentImageRoot;
@@ -102,7 +98,6 @@ function openCore(options: LaunchOptions) {
 
 async function startServer(args: string[]): Promise<void> {
   const options = launchOptions(args);
-  if (!options.packagedModelStore) await initializeEmptyModelStore(options.modelStoreDir);
   const core = await openCore(options);
   const daemon = await startDaemon(core, options.workspaceDir, {
     ...(options.windowsPipeGuardPath === undefined

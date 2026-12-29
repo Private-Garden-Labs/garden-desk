@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
 import { JobIdSchema } from "@gardendesk/shared";
-import {
-  createWindowsInferenceRuntime,
-  InferenceWorkerClient,
-  MacOsNativeWorkerLauncher,
-} from "@gardendesk/workers";
+import { InferenceWorkerClient, localRuntime } from "@gardendesk/workers";
 import { readCanonicalModelManifest, verifyModelFile } from "../models.js";
 
 const index = process.argv.indexOf("--model");
@@ -16,11 +13,9 @@ const asset = (await readCanonicalModelManifest()).models.find(
 );
 if (asset === undefined) throw new Error("Canonical embedding asset is missing.");
 await verifyModelFile(asset, path);
-const windows = process.platform === "win32" ? await createWindowsInferenceRuntime({}) : undefined;
-const client = new InferenceWorkerClient(
-  windows?.workerLauncher ?? new MacOsNativeWorkerLauncher(),
-  "",
-);
+const launcher = await localRuntime.launcher({});
+if (!launcher) throw new Error(localRuntime.unavailable);
+const client = new InferenceWorkerClient(launcher, "");
 try {
   const result = await client.execute({
     request: {
@@ -32,7 +27,7 @@ try {
       input: "Garden Desk offline retrieval smoke",
       contextSize: 512,
     },
-    modelPath: path,
+    modelPath: resolve(path),
     memoryBudgetBytes: 2 * 1024 ** 3,
     timeoutMs: 300_000,
   });

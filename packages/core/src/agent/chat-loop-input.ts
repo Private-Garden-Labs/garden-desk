@@ -19,7 +19,7 @@ import type { emptyPerformance } from "./inference-performance.js";
 import type { AgentDefinition } from "./markdown-definition-library.js";
 import type { AgentTraceStore } from "./trace-store.js";
 
-type ConversationItem = { role: "user" | "assistant"; content: string };
+type ConversationItem = { role: "user" | "assistant"; content: string; createdAt?: string };
 export interface ChatAttachmentInput {
   path: string;
   displayName: string;
@@ -43,7 +43,7 @@ export interface ChatAgentInput {
   contextTokens: number | "auto";
   knownContextTokens?: number;
   executor: AgentExecutor;
-  history?: { messages: ConversationItem[]; summary?: string };
+  history?: { messages: ConversationItem[]; summary?: string; taskCreatedAt?: string };
   attachments?: ChatAttachmentInput[];
   modelId: string;
   modelNeedsLoad?: boolean;

@@ -52,16 +52,6 @@ pub(crate) async fn desktop_bootstrap(
 }
 
 #[tauri::command]
-pub(crate) async fn model_status(core: State<'_, CoreBridge>) -> Result<Value, String> {
-    core.call("model.status", json!({}))
-}
-
-#[tauri::command]
-pub(crate) async fn unload_model(core: State<'_, CoreBridge>) -> Result<Value, String> {
-    core.call("model.unload", json!({}))
-}
-
-#[tauri::command]
 pub(crate) async fn choose_folder(
     app: AppHandle,
     core: State<'_, CoreBridge>,

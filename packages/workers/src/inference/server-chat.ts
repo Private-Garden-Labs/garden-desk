@@ -4,6 +4,7 @@ import type {
   InferencePerformance,
   StructuredGenerationRequest,
 } from "@gardendesk/shared";
+import { INFERENCE_PROFILE, QWEN4_SAMPLING } from "@gardendesk/shared";
 import type { NativeWorkerHandle } from "../native/launcher.js";
 import { ServerError, serverRequest } from "./server-http.js";
 
@@ -138,7 +139,12 @@ export async function completeChat(
   await serverRequest(
     handle,
     "/v1/chat/completions",
-    { ...body, stream: true, stream_options: { include_usage: true }, cache_prompt: true },
+    {
+      ...body,
+      model: INFERENCE_PROFILE.serverModel,
+      stream: true,
+      stream_options: { include_usage: true },
+    },
     {
       signal,
       onEvent: (event) => appendEvent(reply, event as ChatEvent, streams),
@@ -147,34 +153,22 @@ export async function completeChat(
   return result(reply, streams, began);
 }
 
-function thinkingOptions(request: ChatGenerationRequest | StructuredGenerationRequest) {
-  if (request.operation === "generate") return { preserve_thinking: false };
-  if (request.thinking === "none") return { preserve_thinking: false, enable_thinking: false };
-  return { preserve_thinking: false, reasoning_effort: request.thinking };
-}
-
-const THINKING_SAMPLING = { top_p: 0.95, top_k: 20, min_p: 0, presence_penalty: 0 };
-const NON_THINKING_SAMPLING = { top_p: 0.8, top_k: 20, min_p: 0, presence_penalty: 1.5 };
-
-function sampling(request: ChatGenerationRequest | StructuredGenerationRequest) {
-  if (request.operation === "generate") return { temperature: 0, ...THINKING_SAMPLING };
-  if (request.thinking === "none") return { temperature: 0.7, ...NON_THINKING_SAMPLING };
-  return { temperature: request.temperature, ...THINKING_SAMPLING };
-}
-
 export function chatBody(
   request: ChatGenerationRequest | StructuredGenerationRequest,
   streams: ChatStreams,
 ) {
+  const effort = request.operation === "generate" ? "none" : request.thinking;
   return {
     messages:
       request.operation === "chat"
         ? serverMessages(request.messages, streams.reasoning)
         : [{ role: "user", content: request.prompt }],
     max_tokens: request.maxTokens,
-    ...sampling(request),
-    repeat_penalty: 1,
-    chat_template_kwargs: thinkingOptions(request),
+    ...(request.operation === "chat" && effort !== "none"
+      ? { ...QWEN4_SAMPLING.thinking, temperature: request.temperature }
+      : QWEN4_SAMPLING.nonThinking),
+    ...(effort === "auto" ? {} : { reasoning_effort: effort }),
+    preserve_thinking: false,
     ...(request.operation === "generate" || request.jsonSchema !== undefined
       ? {
           response_format: {

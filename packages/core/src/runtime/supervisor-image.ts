@@ -9,12 +9,12 @@ import {
   inferenceFailureCode,
 } from "./inference-errors.js";
 import type { ActiveInferenceExecution } from "./inference-timeout.js";
+import type { ResidentModel } from "./model-preparation.js";
 import type { ModelResolver } from "./models.js";
 import type { ResourceScheduler } from "./scheduler.js";
 import { SlotLimiter } from "./slot-limiter.js";
 
 type AuditAppender = (event: AuditEventInput) => void;
-type StagedModel = Awaited<ReturnType<ModelResolver["resolve"]>>;
 
 export abstract class ImageInferenceController {
   protected readonly active = new Map<AbortController, Promise<void>>();
@@ -28,6 +28,11 @@ export abstract class ImageInferenceController {
     private readonly imagePort?: ImageInferencePort,
   ) {}
 
+  protected abstract prepareModel(
+    modelId: string,
+    operation: "chat",
+    signal: AbortSignal,
+  ): Promise<ResidentModel>;
   protected abstract releaseResident(): Promise<boolean>;
 
   protected startExecution(signal?: AbortSignal): ActiveInferenceExecution {
@@ -69,33 +74,26 @@ export abstract class ImageInferenceController {
   ): Promise<string> {
     if (this.imagePort === undefined)
       throw new InferenceFailure("unsupported", "image_inference_not_packaged");
-    await this.releaseResident();
-    const lease = this.scheduler.reserve("vision");
-    let model: StagedModel | undefined;
-    let projector: StagedModel | undefined;
+    const resident = await this.prepareModel(input.modelId, "chat", execution.signal);
     try {
-      model = await this.models.resolve(input.modelId, execution.signal);
-      projector = await this.models.resolve(input.projectorModelId, execution.signal);
-      const result = await this.imagePort.inspect({
-        imagePath: input.imagePath,
-        memoryBudgetBytes: lease.memoryBudgetBytes,
-        modelPath: model.path,
-        projectorPath: projector.path,
-        prompt: input.prompt,
-        signal: execution.signal,
-        timeoutMs: Math.max(1, execution.timeoutMs - (Date.now() - execution.startedAt)),
-      });
-      return result.text;
-    } finally {
+      const projector = await this.models.resolve(input.projectorModelId, execution.signal);
       try {
-        await projector?.dispose();
+        this.startTimedExecution(execution, 300_000);
+        const result = await this.imagePort.inspect({
+          imagePath: input.imagePath,
+          memoryBudgetBytes: resident.lease.memoryBudgetBytes,
+          modelPath: resident.stagedModel.path,
+          projectorPath: projector.path,
+          prompt: input.prompt,
+          signal: execution.signal,
+        });
+        return result.text;
       } finally {
-        try {
-          await model?.dispose();
-        } finally {
-          lease.release();
-        }
+        await projector.dispose();
       }
+    } catch (error) {
+      await this.releaseResident();
+      throw error;
     }
   }
 
@@ -105,7 +103,6 @@ export abstract class ImageInferenceController {
     const jobId = JobIdSchema.parse(randomUUID());
     try {
       return await this.slots.runExclusive(async () => {
-        this.startTimedExecution(execution, 300_000);
         const response = await this.executeImageInspection(input, execution);
         recordInferenceAudit(this.audit, {
           operation: "vision",

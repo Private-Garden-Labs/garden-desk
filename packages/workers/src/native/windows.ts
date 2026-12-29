@@ -1,245 +1,175 @@
-import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { type ChildProcessWithoutNullStreams, execFile, spawn } from "node:child_process";
+import { access, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { INFERENCE_PROFILE } from "@gardendesk/shared";
-import type {
-  NativeWorkerHandle,
-  NativeWorkerLauncher,
-  NativeWorkerLaunchRequest,
-} from "./launcher.js";
-import { NativeWorkerLaunchError } from "./launcher.js";
+import { promisify } from "node:util";
+import type { NativeWorkerLaunchRequest } from "./launcher.js";
 import { connectWindowsSocket, protectSocketDirectory } from "./private-socket.js";
 
-const preparations = new Map<string, Promise<void>>();
-
-export interface WindowsGpuLaunch {
-  backend: "cuda" | "hip";
-  deviceIndex?: number;
-  detectedMemoryBytes?: number;
-  expectedName?: string;
-  memoryKind?: "dedicated" | "unified";
-}
-
-export interface WindowsNativeWorkerLauncherOptions {
-  gpu?: WindowsGpuLaunch;
-}
-
-function validPositiveInteger(value: number | undefined): boolean {
-  return value === undefined || (Number.isSafeInteger(value) && value > 0);
-}
-
-export function validateWindowsGpuLaunch(gpu: WindowsGpuLaunch): void {
-  if (
-    (gpu.backend !== "cuda" && gpu.backend !== "hip") ||
-    (gpu.deviceIndex !== undefined &&
-      (!Number.isSafeInteger(gpu.deviceIndex) ||
-        gpu.deviceIndex < 0 ||
-        gpu.deviceIndex > 0xffff_ffff)) ||
-    (gpu.expectedName !== undefined &&
-      (gpu.expectedName.length === 0 || gpu.expectedName.length > 512)) ||
-    (gpu.memoryKind !== undefined &&
-      gpu.memoryKind !== "dedicated" &&
-      gpu.memoryKind !== "unified") ||
-    !validPositiveInteger(gpu.detectedMemoryBytes)
-  ) {
-    throw new Error("invalid_windows_gpu_selection");
-  }
-}
-
 export function windowsHelperEnvironment(): NodeJS.ProcessEnv {
-  const windowsRoot = process.env.WINDIR ?? "C:\\Windows";
-  return {
-    PATH: join(windowsRoot, "System32"),
-    SystemRoot: windowsRoot,
-    WINDIR: windowsRoot,
-  };
+  const root = process.env.WINDIR ?? "C:\\Windows";
+  return { PATH: join(root, "System32"), SystemRoot: root, WINDIR: root };
 }
 
-function runtimeReadPaths(workerEntryPath: string): string[] {
-  const workerDirectory = dirname(workerEntryPath);
-  return [resolve(workerDirectory, "../..")];
-}
-
-export function prepareWindowsRuntime(
-  helperPath: string,
-  workerEntryPath: string,
-  server = false,
-): Promise<void> {
-  const key = `${helperPath}\0${workerEntryPath}`;
-  const existing = preparations.get(key);
-  if (existing !== undefined) return existing;
-  const pending = new Promise<void>((accept, reject) => {
-    const args = ["prepare"];
-    for (const path of server ? [dirname(workerEntryPath)] : runtimeReadPaths(workerEntryPath))
-      args.push("--read", path);
-    const child = spawn(helperPath, args, {
-      env: windowsHelperEnvironment(),
-      stdio: ["ignore", "ignore", "pipe"],
-      windowsHide: true,
-      timeout: 15_000,
-    });
-    let stderr = "";
-    child.stderr.on("data", (chunk) => {
-      if (stderr.length < 65_536) stderr += String(chunk);
-    });
-    child.once("error", reject);
-    child.once("close", (code) => {
-      if (code === 0) accept();
-      else reject(new Error(stderr.trim() || `AppContainer preparation exited with ${code}.`));
-    });
-  });
-  preparations.set(key, pending);
-  pending.catch(() => preparations.delete(key));
-  return pending;
-}
-
-function windowsGpuArguments(gpu: WindowsGpuLaunch): string[] {
-  validateWindowsGpuLaunch(gpu);
-  const optional: [string, string | number | undefined][] = [
-    ["--gpu-device-index", gpu.deviceIndex],
-    ["--expected-gpu-name", gpu.expectedName],
-    ["--gpu-memory-kind", gpu.memoryKind],
-    ["--detected-gpu-memory", gpu.detectedMemoryBytes],
-  ];
-  const args = ["--gpu-backend", gpu.backend];
-  for (const [name, value] of optional) {
-    if (value !== undefined) args.push(name, String(value));
-  }
-  return args;
-}
-
-/** The CPU encoder runs with `--device none`; without a GPU it holds no graphics memory. */
-function serverGpu(serverArguments: string[], gpu: WindowsGpuLaunch | undefined) {
-  const device = serverArguments.indexOf("--device");
-  return device !== -1 && serverArguments[device + 1] === "none" ? undefined : gpu;
-}
-
-export function windowsNativeWorkerArguments(
-  request: NativeWorkerLaunchRequest,
-  scratch: string,
-  runtimePath: string,
-  options: WindowsNativeWorkerLauncherOptions = {},
-): string[] {
-  if (request.serverArguments !== undefined) {
-    const gpu = serverGpu(request.serverArguments, options.gpu);
-    return [
-      "run-server",
-      "--executable",
-      runtimePath,
-      "--scratch",
-      scratch,
-      "--memory",
-      String(
-        gpu?.memoryKind === undefined
-          ? request.memoryBudgetBytes
-          : INFERENCE_PROFILE.windowsProcessMemoryLimitBytes,
-      ),
-      ...(request.readPaths ?? []).flatMap((path) => ["--read", resolve(path)]),
-      ...(gpu === undefined ? [] : windowsGpuArguments(gpu)),
-      "--",
-      "--host",
-      join(scratch, "s.sock"),
-      ...request.serverArguments,
-    ];
-  }
-  const args = [
-    "run",
-    "--executable",
-    runtimePath,
-    "--worker",
-    resolve(request.workerEntryPath),
-    "--scratch",
-    scratch,
-    "--memory",
-    String(request.memoryBudgetBytes),
-  ];
-  if (request.modelPath !== undefined) args.push("--model", resolve(request.modelPath));
-  if (options.gpu !== undefined) args.push(...windowsGpuArguments(options.gpu));
-  return args;
-}
-
-export function defaultWindowsInferenceHelperPath(): string {
-  return join(
-    process.cwd(),
-    "packages/workers/native/windows-appcontainer-launcher/.generated/garden-desk-appcontainer-launcher.exe",
-  );
-}
-
-export function windowsNativeWorkerEntryPath(): string {
-  return join(
-    process.cwd(),
-    "packages/workers/.generated/windows-runtime/dist/inference/worker.js",
-  );
-}
-
-export class WindowsNativeWorkerLauncher implements NativeWorkerLauncher {
-  get gpu() {
-    return this.options.gpu;
-  }
-  constructor(
-    private readonly helperPath = defaultWindowsInferenceHelperPath(),
-    private readonly runtimePath = resolve(
-      "packages/eval/.generated/inference/windows-cuda-x64/llama-server.exe",
+export class WindowsNativeWorkerLauncher {
+  readonly gpu;
+  private prepared: Promise<void> | undefined;
+  private constructor(
+    dedicatedBytes: number,
+    private readonly deviceUuid: string,
+    private readonly helper = resolve(
+      "packages/workers/native/windows-appcontainer-launcher/.generated/garden-desk-appcontainer-launcher.exe",
     ),
-    private readonly options: WindowsNativeWorkerLauncherOptions = {},
-  ) {}
+    private readonly runtime = resolve("packages/eval/.generated/inference/windows-basalt-x64"),
+  ) {
+    this.gpu = {
+      backend: "cuda",
+      memoryKind: "dedicated",
+      detectedMemoryBytes: dedicatedBytes,
+    } as const;
+  }
 
-  // biome-ignore lint/complexity/noExcessiveLinesPerFunction: keep native launch and cleanup paired.
-  async launch(request: NativeWorkerLaunchRequest): Promise<NativeWorkerHandle> {
-    if (process.platform !== "win32" || process.arch !== "x64") {
-      throw new NativeWorkerLaunchError("unsupported", "unsupported_native_worker_platform");
-    }
-    const server = request.serverArguments !== undefined;
-    const bindsSocket = server && !request.serverArguments?.includes("--list-devices");
-    await prepareWindowsRuntime(
-      this.helperPath,
-      resolve(server ? this.runtimePath : request.workerEntryPath),
-      server,
-    );
-    const temporaryRoot = await mkdtemp(join(tmpdir(), "gd-"));
-    if (bindsSocket)
-      await protectSocketDirectory(temporaryRoot).catch(async (error: unknown) => {
-        await rm(temporaryRoot, { recursive: true, force: true });
-        throw error;
-      });
-    const child = spawn(
-      this.helperPath,
-      windowsNativeWorkerArguments(
-        request,
-        temporaryRoot,
-        server ? resolve(this.runtimePath) : process.execPath,
-        this.options,
-      ),
+  static async detect(helper?: string, runtime?: string) {
+    if (process.platform !== "win32" || process.arch !== "x64") return undefined;
+    const env = windowsHelperEnvironment();
+    const result = await promisify(execFile)(
+      join(env.SystemRoot as string, "System32/nvidia-smi.exe"),
+      ["--query-gpu=uuid,compute_cap,memory.total", "--format=csv,noheader,nounits"],
       {
-        cwd: temporaryRoot,
-        env: windowsHelperEnvironment(),
-        stdio: ["pipe", "pipe", "pipe"],
+        env: { ...env, ProgramFiles: process.env.ProgramFiles },
         windowsHide: true,
+        timeout: 5000,
+        maxBuffer: 4096,
       },
-    );
-    const exited = new Promise<void>((accept) => {
-      child.once("close", () => accept());
-      child.once("error", () => accept());
-    });
-    let disposed = false;
-    return {
-      process: child,
-      ...(bindsSocket
-        ? { connect: () => connectWindowsSocket(this.helperPath, join(temporaryRoot, "s.sock")) }
-        : {}),
-      async dispose() {
-        if (disposed) return;
-        disposed = true;
-        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-        await exited;
-        await rm(temporaryRoot, {
-          recursive: true,
-          force: true,
-          maxRetries: 20,
-          retryDelay: 100,
-        });
-      },
+    ).catch(() => undefined);
+    const match = /^(GPU-[a-f\d-]+),\s*12\.0,\s*(\d+)\s*$/imu.exec(result?.stdout ?? "");
+    if (!match?.[1] || Number(match[2]) <= 0) return undefined;
+    return new WindowsNativeWorkerLauncher(Number(match[2]) * 1024 ** 2, match[1], helper, runtime);
+  }
+
+  // biome-ignore lint/complexity/noExcessiveLinesPerFunction: both confined processes share one scratch directory and teardown.
+  async launch(request: NativeWorkerLaunchRequest) {
+    const server = request.serverArguments;
+    const scratch = await mkdtemp(join(tmpdir(), "gd-"));
+    const children: ChildProcessWithoutNullStreams[] = [];
+    const exits: Promise<void>[] = [];
+    const run = (exe: string, args: string[], gpu: string[]) => {
+      const child = spawn(
+        this.helper,
+        [
+          "run-server",
+          "--parent-pid",
+          String(process.pid),
+          "--executable",
+          exe,
+          "--scratch",
+          scratch,
+          "--memory",
+          String(request.memoryBudgetBytes + (gpu.length ? this.gpu.detectedMemoryBytes : 0)),
+          ...gpu,
+          ...(request.readPaths ?? []).flatMap((path) => ["--read", resolve(path)]),
+          "--",
+          ...args,
+        ],
+        {
+          cwd: scratch,
+          env: windowsHelperEnvironment(),
+          windowsHide: true,
+          stdio: ["pipe", "pipe", "pipe"],
+        },
+      );
+      children.push(child);
+      exits.push(new Promise<void>((done) => child.once("close", () => done())));
+      child.stdin.on("error", () => {});
+      return child;
     };
+    let closing: Promise<void> | undefined;
+    const dispose = () =>
+      (closing ??= (async () => {
+        for (const child of children) if (child.exitCode === null) child.kill();
+        await Promise.all(exits);
+        await rm(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+      })());
+    try {
+      await protectSocketDirectory(scratch);
+      this.prepared ??= promisify(execFile)(this.helper, ["prepare", "--read", this.runtime], {
+        env: windowsHelperEnvironment(),
+        windowsHide: true,
+      })
+        .then(() => {})
+        .catch((error: unknown) => {
+          this.prepared = undefined;
+          throw error;
+        });
+      await this.prepared;
+      const python = join(this.runtime, "python", "python.exe");
+      if (!request.modelPath) {
+        const node = join(this.runtime, "probe", "node.exe");
+        return {
+          process: run(
+            node,
+            [
+              join(dirname(node), "worker.mjs"),
+              "--memory-budget",
+              String(request.memoryBudgetBytes),
+            ],
+            [],
+          ),
+          dispose,
+        };
+      }
+      if (!server)
+        return {
+          process: run(
+            python,
+            [
+              "-I",
+              "-B",
+              "-u",
+              join(this.runtime, "encoder.py"),
+              request.modelPath,
+              String(request.memoryBudgetBytes),
+            ],
+            [],
+          ),
+          dispose,
+        };
+      const socket = join(scratch, "s.sock");
+      const profile = join(this.runtime, "data", "profiles", "qwen4exp-40x256.prof");
+      const engine = run(
+        join(this.runtime, "bin", "basalt.exe"),
+        ["--serve", ...server, "--expert-profile", profile],
+        ["--gpu-backend", "cuda", "--cuda-device-uuid", this.deviceUuid],
+      );
+      const frontend = run(
+        python,
+        ["-I", "-B", "-u", join(this.runtime, "basalt-server.py"), request.modelPath, socket],
+        [],
+      );
+      engine.stdout.pipe(frontend.stdin);
+      frontend.stdout.pipe(engine.stdin);
+      for (const child of children) {
+        child.once("error", () => {
+          void dispose();
+        });
+        child.once("close", () => {
+          void dispose();
+        });
+      }
+      return {
+        process: frontend,
+        engineDiagnostics: engine.stderr,
+        ready: async () =>
+          access(socket).then(
+            () => true,
+            () => false,
+          ),
+        connect: () => connectWindowsSocket(this.helper, socket),
+        dispose,
+      };
+    } catch (error) {
+      await dispose();
+      throw error;
+    }
   }
 }

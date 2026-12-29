@@ -1,9 +1,10 @@
-import { availableParallelism, totalmem } from "node:os";
-import { INFERENCE_PROFILE, type InferenceProfile } from "@gardendesk/shared";
+import { availableParallelism, cpus, totalmem } from "node:os";
+import {
+  HOST_MEMORY_RESERVE_MIB,
+  INFERENCE_PROFILE,
+  type InferenceProfile,
+} from "@gardendesk/shared";
 import { AGENT_WORKER_LIMITS } from "../agent/limits.js";
-
-const GiB = 1024 * 1024 * 1024;
-const MINIMUM_HOST_RESERVE_BYTES = 4 * GiB;
 
 export type InferenceHardwarePolicy =
   | { supported: true; memoryBudgetBytes: number }
@@ -13,25 +14,26 @@ export function resolveInferenceHardwarePolicy(
   _profile: InferenceProfile,
   platform: NodeJS.Platform = process.platform,
   totalMemoryBytes: number = totalmem(),
+  cpuModel: string = cpus()[0]?.model ?? "",
 ): InferenceHardwarePolicy {
   if (platform === "win32") {
-    return { supported: true, memoryBudgetBytes: INFERENCE_PROFILE.memoryBudgetBytes };
+    return { supported: true, memoryBudgetBytes: Math.floor(totalMemoryBytes * 0.75) };
   }
   if (platform !== "darwin") {
     return { supported: false, message: "This operating system is not supported." };
   }
+  const chip = /^Apple M(\d+)/u.exec(cpuModel);
+  if (!chip || Number(chip[1]) < 3)
+    return { supported: false, message: "Garden Desk requires a Mac with an M3 or later chip." };
   if (totalMemoryBytes < INFERENCE_PROFILE.minimumMacMemoryBytes) {
     return {
       supported: false,
-      message: "Garden Desk requires a Mac with at least 16 GB of memory.",
+      message: "Garden Desk requires a Mac with at least 24 GB of memory.",
     };
   }
   return {
     supported: true,
-    memoryBudgetBytes:
-      totalMemoryBytes < INFERENCE_PROFILE.fullBudgetMacMemoryBytes
-        ? INFERENCE_PROFILE.reducedMemoryBudgetBytes
-        : INFERENCE_PROFILE.memoryBudgetBytes,
+    memoryBudgetBytes: Math.floor(totalMemoryBytes * 0.75),
   };
 }
 
@@ -40,7 +42,7 @@ export function resolveAgentSessionCapacity(
   totalMemoryBytes: number = totalmem(),
   hostParallelism: number = availableParallelism(),
 ): number {
-  const hostReserveBytes = MINIMUM_HOST_RESERVE_BYTES;
+  const hostReserveBytes = HOST_MEMORY_RESERVE_MIB * 1024 ** 2;
   const guestBudgetBytes = totalMemoryBytes - inferenceHostMemoryBytes - hostReserveBytes;
   const memorySessions = Math.floor(guestBudgetBytes / AGENT_WORKER_LIMITS.memoryBytes);
   const cpuSessions = Math.floor(hostParallelism / AGENT_WORKER_LIMITS.cpuCount);

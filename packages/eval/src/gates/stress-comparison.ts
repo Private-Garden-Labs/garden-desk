@@ -9,7 +9,10 @@ import {
   ThinkingLevelSchema,
 } from "@gardendesk/shared";
 import { prepareAgentModelStore } from "./agent-model-store.js";
-import { developmentInferenceWorkerEntryPath } from "./development-inference-path.js";
+import {
+  developmentAgentHelperPath,
+  developmentInferenceWorkerEntryPath,
+} from "./development-inference-path.js";
 import { preparePrompts } from "./stress-comparison-prompts.js";
 import { type Deliverable, type StressTask, stressTasks } from "./stress-comparison-tasks.js";
 import {
@@ -28,15 +31,8 @@ function argument(name: string): string | undefined {
 }
 
 const repository = process.cwd();
-const macos = process.platform === "darwin";
 const label = argument("--label") ?? INFERENCE_PROFILE.modelId;
-const runtimeDirectory =
-  argument("--runtime") ??
-  join(
-    repository,
-    "packages/eval/.generated/inference",
-    macos ? "macos-arm64" : "windows-cuda-x64",
-  );
+const runtimeDirectory = argument("--runtime");
 const imageRoot = argument("--images") ?? join(repository, "packages/workers/images");
 const outputDirectory = join(repository, "packages/eval/.generated/stress-comparison");
 const caseLimitMs = Number(argument("--case-timeout") ?? 15 * 60_000);
@@ -55,32 +51,15 @@ const tasks = stressTasks({
 async function openCore(root: string): Promise<GardenDeskCore> {
   const modelStoreDir = join(repository, "packages/eval/.generated/models");
   await prepareAgentModelStore(modelStoreDir);
-  const macosHelper = join(
-    repository,
-    "packages/workers/native/macos-vz-helper/.generated/garden-desk-vz-helper",
-  );
   return createGardenDeskCore({
     workspaceDir: join(root, "state"),
     modelStoreDir,
     profile: "auto",
     migrationDirectory: join(repository, "packages/core/src/workspace/migrations"),
     promptDirectory,
-    workerEntryPath: macos ? developmentInferenceWorkerEntryPath() : "",
-    ...(macos
-      ? {}
-      : {
-          inferenceHelperPath: join(
-            repository,
-            "packages/workers/native/windows-appcontainer-launcher/.generated/garden-desk-appcontainer-launcher.exe",
-          ),
-        }),
-    inferenceRuntimePath: join(runtimeDirectory, macos ? "llama-server" : "llama-server.exe"),
-    agentHelperPath: macos
-      ? macosHelper
-      : join(
-          repository,
-          "packages/workers/native/windows-hcs-helper/.generated/garden-desk-hcs-helper.exe",
-        ),
+    workerEntryPath: developmentInferenceWorkerEntryPath(),
+    ...(runtimeDirectory && { inferenceRuntimePath: runtimeDirectory }),
+    agentHelperPath: developmentAgentHelperPath(),
     agentImageRoot: imageRoot,
   });
 }
@@ -159,6 +138,24 @@ function throughput(totals: Totals): Record<string, number | null> {
   };
 }
 
+function scoreTask(task: StressTask, watched: Watched, output: Deliverable) {
+  const scores = task.check(output);
+  const succeeded = watched.snapshot.run.state === "succeeded";
+  const completedAsRequested = task.checkCompletion?.(watched.snapshot);
+  return {
+    succeeded,
+    factCoverage: scores.facts,
+    sourceCoverage: scores.sources,
+    ...(completedAsRequested === undefined ? {} : { completedAsRequested }),
+    taskSuccess:
+      succeeded &&
+      watched.stop === "terminal" &&
+      scores.facts === 1 &&
+      completedAsRequested !== false,
+    report: (scores.note ?? output.text).slice(0, 4_000),
+  };
+}
+
 function resultRow(input: {
   task: StressTask;
   watched: Watched;
@@ -170,9 +167,7 @@ function resultRow(input: {
   const { task, watched, output, durationMs, totals, childSteps } = input;
   const snapshot = watched.snapshot;
   const status = watched.status;
-  const scores = task.check(output);
   const chosen = snapshot.childRuns.map((child) => child.agentId ?? "");
-  const succeeded = snapshot.run.state === "succeeded";
   return {
     label,
     suite: task.suite,
@@ -183,12 +178,9 @@ function resultRow(input: {
     state: snapshot.run.state,
     stop: watched.stop,
     loopCall: watched.loopCall,
-    succeeded,
     deliverableFound: output.bytes.length > 0,
     skills: output.skills,
-    factCoverage: scores.facts,
-    sourceCoverage: scores.sources,
-    taskSuccess: succeeded && watched.stop === "terminal" && scores.facts === 1,
+    ...scoreTask(task, watched, output),
     steps: watched.steps,
     childSteps,
     totalSteps: watched.steps + childSteps,
@@ -206,7 +198,6 @@ function resultRow(input: {
     ...modelFields(status),
     error: snapshot.run.error,
     expectation: task.expectation,
-    report: (scores.note ?? output.text).slice(0, 4_000),
   };
 }
 
@@ -260,7 +251,7 @@ console.log(
     stage: "plan",
     label,
     model: INFERENCE_PROFILE.modelId,
-    runtime: runtimeDirectory,
+    runtime: runtimeDirectory ?? INFERENCE_PROFILE.runtimeBuild,
     withoutSpecialists,
     withoutReview,
     plainPrompts,

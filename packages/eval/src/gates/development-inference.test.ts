@@ -10,7 +10,7 @@ import {
 } from "./development-inference.js";
 import { developmentInferenceWorkerEntryPath } from "./development-inference-path.js";
 
-const HEADLESS_ENTRIES = ["m3-macos-agent.ts", "m3-windows-agent.ts"] as const;
+const HEADLESS_ENTRIES = ["m3-macos-agent.ts"] as const;
 const originalExitCode = process.exitCode;
 
 afterEach(() => {
@@ -34,7 +34,7 @@ async function legacyDiagnosticFixture() {
 
 describe("development headless inference worker", () => {
   it("uses an ignored development worker outside a macOS production resource path", () => {
-    expect(developmentInferenceWorkerEntryPath("darwin")).toBe(
+    expect(developmentInferenceWorkerEntryPath()).toBe(
       join(
         process.cwd(),
         "packages",
@@ -43,13 +43,6 @@ describe("development headless inference worker", () => {
         "development-inference",
         "worker.mjs",
       ),
-    );
-  });
-
-  it("keeps the Windows development worker beside the staged runtime", () => {
-    const root = join("C:", "GardenDesk", "resources", "core", "inference");
-    expect(developmentInferenceWorkerEntryPath("win32", root)).toBe(
-      join(root, ".generated", "development-inference", "worker.mjs"),
     );
   });
 });

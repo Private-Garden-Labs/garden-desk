@@ -4,7 +4,9 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex, atomic::AtomicBool, atomic::AtomicU64, atomic::Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_shell::ShellExt;
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
@@ -13,11 +15,13 @@ mod artifact_commands;
 mod attachment_commands;
 mod commands;
 mod core_arguments;
+mod core_readiness;
 mod core_transport;
 mod diagnostics;
 mod drop_commands;
 mod folder_commands;
 mod law_commands;
+mod model_commands;
 mod package_integrity;
 mod question_commands;
 mod session_commands;
@@ -29,7 +33,7 @@ mod windows_setup_windows;
 pub(crate) struct CoreBridge {
     child: Mutex<Option<CommandChild>>,
     exited: Arc<AtomicBool>,
-    endpoint: String,
+    transport: core_transport::Transport,
     next_id: AtomicU64,
     _package_locks: package_integrity::PackageLocks,
 }
@@ -71,13 +75,13 @@ impl CoreBridge {
         let package_locks =
             package_integrity::lock_packaged_runtime(&resource_root, &core_resources)?;
         fs::create_dir_all(&workspace).map_err(|error| error.to_string())?;
-        remove_stale_ready_file(&ready_file)?;
+        core_readiness::remove_stale_ready_file(&ready_file)?;
 
         let mut arguments = vec![
             "--workspace".to_owned(),
             path_text(&workspace)?,
             "--model-store".to_owned(),
-            path_text(&core_resources.join("models"))?,
+            path_text(&data_root.join("models"))?,
             "--profile".to_owned(),
             "auto".to_owned(),
             "--migration-directory".to_owned(),
@@ -97,6 +101,8 @@ impl CoreBridge {
             .args(arguments);
         #[cfg(target_os = "macos")]
         let command = command.env("NODE_OPTIONS", "--jitless");
+        #[cfg(windows)]
+        let command = command.set_process_group(true);
         let (mut events, child) = command.spawn().map_err(|error| error.to_string())?;
         let exited = Arc::new(AtomicBool::new(false));
         let terminated = exited.clone();
@@ -108,11 +114,19 @@ impl CoreBridge {
                 forward_core_event(event);
             }
         });
-        let endpoint = wait_for_ready_file(&ready_file)?;
+        let endpoint = match core_readiness::wait_for_ready_file(&ready_file, &exited) {
+            Ok(endpoint) => endpoint,
+            Err(error) => {
+                if !exited.load(Ordering::SeqCst) {
+                    let _ = child.kill();
+                }
+                return Err(error);
+            }
+        };
         Ok(Self {
             child: Mutex::new(Some(child)),
             exited,
-            endpoint,
+            transport: core_transport::Transport::new(endpoint, &core_resources),
             next_id: AtomicU64::new(1),
             _package_locks: package_locks,
         })
@@ -135,7 +149,10 @@ impl CoreBridge {
             "params": params,
             "protocolVersion": 1,
         });
-        let response = core_transport::exchange(&self.endpoint, &format!("{request}\n"))?;
+        let read_timeout = Duration::from_secs(if method == "model.restart" { 310 } else { 5 });
+        let response = self
+            .transport
+            .exchange(&format!("{request}\n"), read_timeout)?;
         let envelope: Value =
             serde_json::from_slice(&response).map_err(|error| error.to_string())?;
         if let Some(error) = envelope.get("error") {
@@ -180,27 +197,6 @@ pub(crate) fn path_text(path: &Path) -> Result<String, String> {
     path.to_str()
         .map(str::to_owned)
         .ok_or_else(|| "Garden Desk requires UTF-8 application paths.".to_owned())
-}
-
-fn remove_stale_ready_file(path: &Path) -> Result<(), String> {
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error.to_string()),
-    }
-}
-
-fn wait_for_ready_file(path: &Path) -> Result<String, String> {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        match fs::read_to_string(path) {
-            Ok(endpoint) if !endpoint.trim().is_empty() => return Ok(endpoint.trim().to_owned()),
-            Ok(_) | Err(_) if Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(25));
-            }
-            Ok(_) | Err(_) => return Err("Garden Desk Core did not become ready.".to_owned()),
-        }
-    }
 }
 
 fn main() {
@@ -251,7 +247,9 @@ fn main() {
             law_commands::build_company_pack,
             session_commands::list_sessions,
             commands::load_draft,
-            commands::model_status,
+            model_commands::model_status,
+            model_commands::set_model_placement,
+            model_commands::restart_model,
             commands::open_catalog_folder,
             commands::open_folder,
             commands::open_release_page,
@@ -272,9 +270,9 @@ fn main() {
             skill_commands::skill_locations,
             skill_commands::write_skill,
             windows_setup::secure_workspace_status,
-            commands::start_agent,
-            commands::unload_model,
             windows_setup::configure_secure_workspace,
+            commands::start_agent,
+            model_commands::unload_model,
         ])
         .build(tauri::generate_context!())
         .expect("Garden Desk desktop failed");
