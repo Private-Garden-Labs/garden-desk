@@ -69,8 +69,7 @@ fn run_worker(arguments: RunArguments) -> Result<i32, Box<dyn Error>> {
         &child_arguments,
         &scratch,
         arguments.memory_bytes,
-        container.sid(),
-        &container.profile_path()?,
+        &container,
         process::GpuEnvironment {
             backend: arguments.gpu.backend,
             device: arguments.gpu.device,
@@ -93,8 +92,7 @@ fn run_server(arguments: ServerArguments) -> Result<i32, Box<dyn Error>> {
         &arguments.arguments,
         &scratch,
         arguments.memory_bytes,
-        container.sid(),
-        &container.profile_path()?,
+        &container,
         process::GpuEnvironment {
             backend: arguments.gpu.backend,
             device: arguments.gpu.device,

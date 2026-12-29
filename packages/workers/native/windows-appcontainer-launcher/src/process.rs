@@ -1,4 +1,4 @@
-use crate::sandbox::Pointer;
+use crate::sandbox::{AppContainer, Pointer};
 use crate::win32::*;
 use std::error::Error;
 use std::ffi::OsStr;
@@ -141,12 +141,12 @@ pub(crate) fn run_sandboxed(
     arguments: &[String],
     scratch: &Path,
     memory_bytes: usize,
-    sid: Pointer,
-    profile: &Path,
+    container: &AppContainer,
     gpu: GpuEnvironment,
     parent_pid: Option<u32>,
 ) -> Result<i32, Box<dyn Error>> {
     const SYNCHRONIZE: u32 = 0x0010_0000;
+    let profile = container.profile_path()?;
     let parent = parent_pid
         .map(|pid| {
             Handle::new(
@@ -157,7 +157,7 @@ pub(crate) fn run_sandboxed(
         .transpose()?;
     let job = job(memory_bytes)?;
     let mut capabilities = SecurityCapabilities {
-        app_container_sid: sid,
+        app_container_sid: container.sid(),
         capabilities: null_mut(),
         capability_count: 0,
         reserved: 0,
@@ -165,7 +165,7 @@ pub(crate) fn run_sandboxed(
     let mut attributes = AttributeList::new(1)?;
     attributes.update(ATTRIBUTE_SECURITY_CAPABILITIES, &mut capabilities)?;
     let mut startup = startup(attributes.pointer());
-    let information = create_process(executable, arguments, scratch, profile, gpu, &mut startup)?;
+    let information = create_process(executable, arguments, scratch, &profile, gpu, &mut startup)?;
     let process = Handle::new(information.process, "sandboxed process")?;
     let thread = Handle::new(information.thread, "sandboxed process thread")?;
     if unsafe { AssignProcessToJobObject(job.pointer(), process.pointer()) } == 0 {
