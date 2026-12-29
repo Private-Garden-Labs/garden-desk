@@ -10,12 +10,17 @@ const agentPath = fileURLToPath(
     import.meta.url,
   ),
 );
+const python = process.platform === "win32" ? "python" : "python3";
 
 function nextArtifactState(successful: boolean): Record<string, string> {
   const program = `
 import importlib.util
 import json
 import sys
+
+if sys.platform == "win32":
+    import types
+    sys.modules["resource"] = types.ModuleType("resource")
 
 spec = importlib.util.spec_from_file_location("garden_desk_agent", sys.argv[1])
 module = importlib.util.module_from_spec(spec)
@@ -41,7 +46,7 @@ execution = {
 print(json.dumps(module.next_artifact_state(previous, workspace, delta, execution), sort_keys=True))
 `;
   return JSON.parse(
-    execFileSync("python3", ["-B", "-c", program, agentPath, successful ? "success" : "failure"], {
+    execFileSync(python, ["-B", "-c", program, agentPath, successful ? "success" : "failure"], {
       encoding: "utf8",
     }),
   ) as Record<string, string>;
@@ -53,6 +58,10 @@ import base64
 import importlib.util
 import json
 import sys
+
+if sys.platform == "win32":
+    import types
+    sys.modules["resource"] = types.ModuleType("resource")
 
 spec = importlib.util.spec_from_file_location("garden_desk_agent", sys.argv[1])
 module = importlib.util.module_from_spec(spec)
@@ -77,7 +86,7 @@ second = module.collect_artifacts(workspace, state)
 print(json.dumps({"first": [item["name"] for item in first], "second": [item["name"] for item in second]}))
 `;
   return JSON.parse(
-    execFileSync("python3", ["-B", "-c", program, agentPath], { encoding: "utf8" }),
+    execFileSync(python, ["-B", "-c", program, agentPath], { encoding: "utf8" }),
   ) as { first: string[]; second: string[] };
 }
 
@@ -87,6 +96,10 @@ import base64
 import importlib.util
 import json
 import sys
+
+if sys.platform == "win32":
+    import types
+    sys.modules["resource"] = types.ModuleType("resource")
 
 spec = importlib.util.spec_from_file_location("garden_desk_agent", sys.argv[1])
 module = importlib.util.module_from_spec(spec)
@@ -98,7 +111,7 @@ state = module.next_artifact_state({}, workspace, delta, {"exitCode": 1, "termin
 print(json.dumps(module.collect_artifacts(workspace, state), sort_keys=True))
 `;
   return JSON.parse(
-    execFileSync("python3", ["-B", "-c", program, agentPath], { encoding: "utf8" }),
+    execFileSync(python, ["-B", "-c", program, agentPath], { encoding: "utf8" }),
   ) as Array<{
     name: string;
     bytesBase64: string;
@@ -111,13 +124,17 @@ import importlib.util
 import json
 import sys
 
+if sys.platform == "win32":
+    import types
+    sys.modules["resource"] = types.ModuleType("resource")
+
 spec = importlib.util.spec_from_file_location("garden_desk_agent", sys.argv[1])
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 print(json.dumps([module.is_artifact_candidate(path) for path in json.loads(sys.argv[2])]))
 `;
   return JSON.parse(
-    execFileSync("python3", ["-B", "-c", program, agentPath, JSON.stringify(paths)], {
+    execFileSync(python, ["-B", "-c", program, agentPath, JSON.stringify(paths)], {
       encoding: "utf8",
     }),
   ) as boolean[];
@@ -131,6 +148,10 @@ import pathlib
 import sys
 import tempfile
 
+if sys.platform == "win32":
+    import types
+    sys.modules["resource"] = types.ModuleType("resource")
+
 spec = importlib.util.spec_from_file_location("garden_desk_agent", sys.argv[1])
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -141,7 +162,7 @@ with tempfile.TemporaryDirectory() as directory:
     print(json.dumps([path.as_posix() for path in module.block_devices()]))
 `;
   return JSON.parse(
-    execFileSync("python3", ["-B", "-c", program, agentPath, JSON.stringify(names)], {
+    execFileSync(python, ["-B", "-c", program, agentPath, JSON.stringify(names)], {
       encoding: "utf8",
     }),
   ) as string[];
@@ -199,7 +220,7 @@ describe("guest artifact baseline", () => {
 });
 
 describe("guest input devices", () => {
-  it("finds the read-only attachment disks by device name", () => {
+  it("finds the read-only attachment disks of both hypervisors", () => {
     expect(inputDevices(["sdb", "sda", "loop0"])).toEqual(["/dev/sda", "/dev/sdb"]);
     expect(inputDevices(["vdb", "vda"])).toEqual(["/dev/vda", "/dev/vdb"]);
   });

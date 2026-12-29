@@ -81,7 +81,11 @@ describe("agent image input security", () => {
     const outside = join(root, "outside");
     await mkdir(outside);
     await writeFile(join(outside, "outside.png"), PNG);
-    await symlink(outside, join(selected, "escape"), "dir");
+    await symlink(
+      outside,
+      join(selected, "escape"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
     const folder = conversations.addFolder(selected);
     const session = conversations.createSession(folder.id);
     const resolver = new AgentImageInputResolver(catalog.database, store);
@@ -181,8 +185,9 @@ describe("artifact export", () => {
 
     const target = join(root, "target.pdf");
     const link = join(root, "linked.pdf");
-    await writeFile(target, "target");
-    await symlink(target, link, "file");
+    if (process.platform === "win32") await mkdir(target);
+    else await writeFile(target, "target");
+    await symlink(target, link, process.platform === "win32" ? "junction" : "file");
     await expect(
       exportAndAuditArtifact({
         database: catalog.database,

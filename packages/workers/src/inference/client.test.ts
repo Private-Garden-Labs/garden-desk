@@ -2,8 +2,6 @@ import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 import { createConnection } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { text } from "node:stream/consumers";
 import { InferenceWorkerRequestSchema } from "@gardendesk/shared";
@@ -15,6 +13,7 @@ import type {
 } from "../native/launcher.js";
 import { InferenceWorkerClient, InferenceWorkerError } from "./client.js";
 import { serverRequest } from "./server-http.js";
+import { testSocket } from "./socket-test-support.js";
 
 class ScriptLauncher implements NativeWorkerLauncher {
   launches = 0;
@@ -78,7 +77,7 @@ function completionServer() {
 }
 
 it("accepts 16384 tool tokens with the pinned server event metadata", async () => {
-  const socket = join(tmpdir(), `garden-desk-stream-${process.pid}.sock`);
+  const socket = testSocket("stream");
   const event = `data: ${JSON.stringify({
     choices: [
       {
@@ -120,7 +119,7 @@ it("accepts 16384 tool tokens with the pinned server event metadata", async () =
 });
 
 it("reports the server allocation measurements with the inference result", async () => {
-  const socket = join(tmpdir(), `garden-desk-memory-${process.pid}.sock`);
+  const socket = testSocket("memory");
   const server = completionServer();
   await new Promise<void>((accept) => server.listen(socket, accept));
   const client = new InferenceWorkerClient(
@@ -203,7 +202,7 @@ describe("M2 inference worker containment", () => {
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: one transport case keeps its server and cleanup together.
 it("uses private HTTP, reuses the server, and cancels a stream before reuse", async () => {
-  const socket = join(tmpdir(), `garden-desk-test-${process.pid}.sock`);
+  const socket = testSocket("test");
   let cancelled = 0;
   let pending = 0;
   let stale = false;

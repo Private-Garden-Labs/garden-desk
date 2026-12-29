@@ -2,8 +2,6 @@ import { EventEmitter } from "node:events";
 import { createServer } from "node:http";
 // biome-ignore lint/style/noRestrictedImports: this regression uses the private inference transport.
 import { createConnection } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { InferenceWorkerRequestSchema } from "@gardendesk/shared";
 import { describe, expect, it } from "vitest";
@@ -11,6 +9,7 @@ import type { NativeWorkerHandle } from "../native/launcher.js";
 import { InferenceWorkerClient } from "./client.js";
 import { encodeInferenceResponse, InferenceResponseDecoder } from "./frames.js";
 import { InferenceWorkerError } from "./resident-worker.js";
+import { testSocket } from "./socket-test-support.js";
 import { inferenceFailureResponse } from "./worker-errors.js";
 
 const privateData =
@@ -18,7 +17,7 @@ const privateData =
 
 // biome-ignore lint/complexity/noExcessiveLinesPerFunction: keep the private server and its cleanup in one regression.
 it("keeps a healthy resident server after a generation token limit", async () => {
-  const socket = join(tmpdir(), `garden-desk-limit-${process.pid}.sock`);
+  const socket = testSocket("limit");
   const server = createServer((req, res) => {
     req.resume();
     if (req.url === "/status") {
