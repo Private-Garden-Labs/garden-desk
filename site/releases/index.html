@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Build Garden Desk for macOS or Windows. The app downloads model files on first use." data-i18n-attr="content=releases.description" />
+    <meta name="description" content="Download Garden Desk for macOS or Windows. The app downloads model files on first use." data-i18n-attr="content=releases.description" />
     <meta name="robots" content="index,follow" />
     <meta name="theme-color" content="#eaeee7" />
     <link rel="canonical" href="https://gardendesk.ai/releases/" />
@@ -50,7 +50,13 @@
           </span>
           <h2>macOS</h2>
           <p data-i18n="releases.mac">Apple M3 or later, macOS 26.4 or later, and 24 GB of unified memory or more. Below 48 GB, the app loads parts of the model on demand by default. We verified chat only on a 48 GB Mac.</p>
-          <a class="button button-secondary" href="#build" data-i18n="releases.buildTitle">Build it yourself</a>
+          <a class="button button-primary" data-download-mac href="https://downloads.gardendesk.ai/v1.4.0/Garden-Desk-1.4.0-macos-arm64.dmg">
+            <span data-i18n="releases.macDownload">Download the disk image</span>
+          </a>
+          <p class="release-file">
+            Garden-Desk-1.4.0-macos-arm64.dmg<br />SHA-256 8eb73d488759ba0b2f6df87ddeec8f920da0086c7f1f5b0f3be875cd2a21ca8c
+          </p>
+          <p class="release-meta" data-i18n="releases.macMeta">Signed with a Developer ID certificate and notarized by Apple.</p>
         </article>
       </div>
       <section>
@@ -62,7 +68,7 @@
           <li data-i18n="releases.inside3">The inference runtime and the sealed work environment.</li>
         </ul>
       </section>
-      <section id="build">
+      <section>
         <h2 data-i18n="releases.buildTitle">Build it yourself</h2>
         <p data-i18n="releases.build1">You can also build Garden Desk from source. Clone the repository:</p>
         <pre><code>git clone git@github.com:private-garden-labs/garden-desk.git</code></pre>

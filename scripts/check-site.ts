@@ -156,15 +156,21 @@ requireText(home, 'href="./releases/"', "home releases link");
 const releases = await text("releases/index.html");
 requireText(releases, "bash setup.sh", "build the Mac app from source");
 requireText(releases, "1.4.0", "release version");
-const windowsFile = "Garden-Desk-1.4.0-windows-x64.zip";
-const windowsDownload = `https://downloads.gardendesk.ai/v1.4.0/${windowsFile}`;
-requireText(home, windowsDownload, "home download");
-requireText(releases, windowsDownload, "releases download");
-requireText(
-  releases,
-  `${windowsFile}<br />SHA-256 24ea8dbad8bbf7a337adb3da9689811fa87a981f87761de890133310f2262725`,
-  "Windows release checksum",
-);
+for (const [file, sha256] of [
+  [
+    "Garden-Desk-1.4.0-macos-arm64.dmg",
+    "8eb73d488759ba0b2f6df87ddeec8f920da0086c7f1f5b0f3be875cd2a21ca8c",
+  ],
+  [
+    "Garden-Desk-1.4.0-windows-x64.zip",
+    "24ea8dbad8bbf7a337adb3da9689811fa87a981f87761de890133310f2262725",
+  ],
+]) {
+  const download = `https://downloads.gardendesk.ai/v1.4.0/${file}`;
+  requireText(home, download, "home download");
+  requireText(releases, download, "releases download");
+  requireText(releases, `${file}<br />SHA-256 ${sha256}`, "release checksum");
+}
 
 const sitemap = await text("sitemap.xml");
 for (const route of [
