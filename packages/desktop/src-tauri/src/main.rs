@@ -4,7 +4,9 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex, atomic::AtomicBool, atomic::AtomicU64, atomic::Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_shell::ShellExt;
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
@@ -13,6 +15,7 @@ mod artifact_commands;
 mod attachment_commands;
 mod commands;
 mod core_arguments;
+mod core_readiness;
 mod core_transport;
 mod diagnostics;
 mod drop_commands;
@@ -72,7 +75,7 @@ impl CoreBridge {
         let package_locks =
             package_integrity::lock_packaged_runtime(&resource_root, &core_resources)?;
         fs::create_dir_all(&workspace).map_err(|error| error.to_string())?;
-        remove_stale_ready_file(&ready_file)?;
+        core_readiness::remove_stale_ready_file(&ready_file)?;
 
         let mut arguments = vec![
             "--workspace".to_owned(),
@@ -111,7 +114,15 @@ impl CoreBridge {
                 forward_core_event(event);
             }
         });
-        let endpoint = wait_for_ready_file(&ready_file)?;
+        let endpoint = match core_readiness::wait_for_ready_file(&ready_file, &exited) {
+            Ok(endpoint) => endpoint,
+            Err(error) => {
+                if !exited.load(Ordering::SeqCst) {
+                    let _ = child.kill();
+                }
+                return Err(error);
+            }
+        };
         Ok(Self {
             child: Mutex::new(Some(child)),
             exited,
@@ -186,27 +197,6 @@ pub(crate) fn path_text(path: &Path) -> Result<String, String> {
     path.to_str()
         .map(str::to_owned)
         .ok_or_else(|| "Garden Desk requires UTF-8 application paths.".to_owned())
-}
-
-fn remove_stale_ready_file(path: &Path) -> Result<(), String> {
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error.to_string()),
-    }
-}
-
-fn wait_for_ready_file(path: &Path) -> Result<String, String> {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        match fs::read_to_string(path) {
-            Ok(endpoint) if !endpoint.trim().is_empty() => return Ok(endpoint.trim().to_owned()),
-            Ok(_) | Err(_) if Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(25));
-            }
-            Ok(_) | Err(_) => return Err("Garden Desk Core did not become ready.".to_owned()),
-        }
-    }
 }
 
 fn main() {
